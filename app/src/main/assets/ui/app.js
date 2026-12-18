@@ -1,0 +1,737 @@
+'use strict';
+
+const byId = id => document.getElementById(id);
+const native = window.Melodix;
+const content = byId('content');
+const sheet = byId('sheet');
+const fullPlayer = byId('full-player');
+const pages = {
+  home: { type: 'home', id: 'FEmusic_home', title: 'For you' },
+  search: { type: 'search', title: 'Search' },
+  library: { type: 'library', id: 'FEmusic_library_landing', title: 'Your library' },
+  playlists: { type: 'playlists', origin: 'library', id: 'FEmusic_liked_playlists', title: 'Your playlists' },
+  settings: { type: 'settings', title: 'Settings' },
+};
+const catalog = new Map();
+const history = [];
+let connected = false;
+let accountRevision = -1;
+let route = pages.home;
+let sequence = 0;
+let pendingCatalog = null;
+let search = { query: '', request: 0, loading: false, items: [] };
+let playback = { queue: [], current: -1, autoplay: true };
+let loadingPlaylist = '';
+let suggestTimer;
+let suggestionRequest = 0;
+let timeline = { position: 0, duration: 0, seekable: false };
+let dragging = false;
+let dialogType = null;
+let noticeTimer;
+let lastArtwork = '';
+let pullStart = null;
+let refreshRequest = null;
+const pageObserver = new IntersectionObserver(entries => {
+  if (!entries.some(entry => entry.isIntersecting && entry.target.isConnected)) return;
+  loadNextPage();
+}, { root: content, rootMargin: '0px 0px 100px 0px' });
+
+function element(tag, classes = '', text = '') {
+  const node = document.createElement(tag);
+  node.className = classes;
+  node.textContent = text;
+  return node;
+}
+
+function icon(name) {
+  const node = element('i', 'bi bi-' + name);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+function button(label, classes, action, symbol) {
+  const control = element('button', classes);
+  control.type = 'button';
+  if (symbol) control.append(icon(symbol));
+  if (label) control.append(document.createTextNode(label));
+  control.addEventListener('click', action);
+  return control;
+}
+
+function iconButton(label, symbol, action, classes = '') {
+  const control = button('', ('icon-button ' + classes).trim(), action, symbol);
+  control.setAttribute('aria-label', label);
+  return control;
+}
+
+function artworkUrl(url) {
+  try {
+    const address = new URL(url);
+    if (address.protocol === 'https:' && !address.username && !address.password && !address.port &&
+        /^(i9?\.ytimg\.com|(?:lh|yt)\d+\.googleusercontent\.com|yt\d+\.ggpht\.com)$/.test(address.hostname)) return address.href;
+  } catch (_) {
+    // Artwork is optional.
+  }
+  return '';
+}
+
+function setArtwork(container, url, fallback) {
+  container.replaceChildren(icon(fallback));
+  const source = artworkUrl(url);
+  if (!source) return;
+  const picture = element('img');
+  picture.alt = '';
+  picture.loading = 'lazy';
+  picture.decoding = 'async';
+  picture.referrerPolicy = 'no-referrer';
+  picture.addEventListener('error', () => picture.remove(), { once: true });
+  picture.src = source;
+  container.append(picture);
+}
+
+function playlistCanvas(art, items) {
+  const canvas = element('canvas', 'playlist-canvas');
+  canvas.width = 720;
+  canvas.height = 336;
+  canvas.setAttribute('aria-hidden', 'true');
+  const context = canvas.getContext('2d');
+  if (!context) return canvas;
+  const direct = artworkUrl(art);
+  const covers = direct ? [direct] : [...new Set(items.map(item => artworkUrl(item.art)).filter(Boolean))].slice(0, 4);
+  const colors = getComputedStyle(document.documentElement);
+  const base = colors.getPropertyValue('--panel').trim();
+  const detail = colors.getPropertyValue('--edge').trim();
+  context.fillStyle = base;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const columns = covers.length > 1 ? 2 : 1;
+  const rows = covers.length > 2 ? 2 : 1;
+  const width = canvas.width / columns;
+  const height = canvas.height / rows;
+  for (let i = 0; i < columns * rows; i++) {
+    const x = width * (i % columns);
+    const y = height * Math.floor(i / columns);
+    context.strokeStyle = detail;
+    context.strokeRect(x + 1, y + 1, width - 2, height - 2);
+    if (!covers[i]) continue;
+    const image = new Image();
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('load', () => {
+      if (!canvas.isConnected) return;
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const sourceWidth = width / scale;
+      const sourceHeight = height / scale;
+      context.drawImage(image, (image.naturalWidth - sourceWidth) / 2,
+        (image.naturalHeight - sourceHeight) / 2, sourceWidth, sourceHeight, x, y, width, height);
+    }, { once: true });
+    image.src = covers[i];
+  }
+  return canvas;
+}
+
+function canBrowse(page = route) {
+  return Boolean(page.id && (connected || (page.type === 'collection' && page.id !== 'VLLM')));
+}
+
+function heading(title, description = '') {
+  const header = element('header', 'page-heading');
+  header.append(element('h1', '', title));
+  if (description) header.append(element('p', '', description));
+  return header;
+}
+
+function hero() {
+  if (connected) {
+    const header = heading('For you', 'Recommendations from YouTube Music.');
+    header.classList.add('home-heading');
+    return header;
+  }
+  const section = element('section', 'hero glass');
+  const copy = element('div', 'hero-copy');
+  copy.append(element('h1', '', 'Your music, in one place.'));
+  copy.append(element('p', '', 'Connect YouTube Music to bring in your recommendations, library, and playlists.'));
+  copy.append(button('Connect YouTube Music', 'btn button-accent', () => native?.connect()));
+  section.append(copy);
+  return section;
+}
+
+function status(text, options = {}) {
+  const panel = element('div', 'empty glass');
+  panel.setAttribute('role', 'status');
+  if (options.loading) {
+    const spinner = element('span', 'spinner-border spinner-border-sm');
+    spinner.setAttribute('aria-hidden', 'true');
+    panel.append(spinner);
+  }
+  panel.append(element('p', '', text));
+  if (options.action) panel.append(button(options.label, 'btn button-glass', options.action));
+  return panel;
+}
+
+function itemView(item, options = {}) {
+  const card = options.card;
+  const row = element('article', card ? 'shelf-card' : 'music-row' + (options.active ? ' active' : ''));
+  const choose = options.choose ?? (() => item.type === 'collection' ? openCollection(item) : playItem(item));
+  const action = button('', card ? 'card-action' : 'item-action', choose);
+  action.setAttribute('aria-label', (item.type === 'collection' ? 'Open ' : 'Play ') + item.title);
+  const artwork = element('span', 'art ' + (card ? 'card-art' : 'list-art'));
+  const name = element('span', 'item-title', item.title);
+  const subtitle = element('span', 'item-subtitle', item.artist || (item.type === 'collection' ? 'Collection' : ''));
+  setArtwork(artwork, item.art, item.type === 'collection' ? 'collection' : 'music-note-beamed');
+  if (card) {
+    action.append(artwork, name, subtitle);
+  } else {
+    const text = element('span', 'item-text');
+    text.append(name, subtitle);
+    action.append(artwork, text);
+  }
+  if (options.active) action.setAttribute('aria-current', 'true');
+  row.append(action);
+  if (item.type !== 'collection' && !options.choose) {
+    row.append(iconButton('Add ' + item.title + ' to queue', 'plus-lg', () => playItem(item, true), card ? 'add-card' : 'compact'));
+  }
+  return row;
+}
+
+function playItem(item, append = false) {
+  native?.play(JSON.stringify({ id: item.id, title: item.title, artist: item.artist, art: item.art }), append);
+}
+
+function displayItems(target, items, options = {}) {
+  const section = element('section', 'section');
+  if (options.title) section.append(element('h2', '', options.title));
+  const rows = element('div', options.cards ? 'shelf' : 'item-list');
+  for (const item of items) rows.append(itemView(item, { card: options.cards }));
+  section.append(rows);
+  target.append(section);
+}
+
+function updateNavigation() {
+  for (const control of document.querySelectorAll('[data-page]')) {
+    if (control.dataset.page === (route.origin ?? route.type)) control.setAttribute('aria-current', 'page');
+    else control.removeAttribute('aria-current');
+  }
+}
+
+function render(resetScroll = false) {
+  const scroll = resetScroll ? 0 : content.scrollTop;
+  pageObserver.disconnect();
+  content.replaceChildren();
+  updateNavigation();
+  if (route.type === 'search') {
+    renderSearch();
+  } else if (route.type === 'settings') {
+    renderSettings();
+  } else {
+    if (route.type === 'home') content.append(hero());
+    else {
+      if (route.type === 'collection') {
+        const data = catalog.get(route.id);
+        content.append(playlistCanvas(data?.cover || route.art,
+          data?.sections.flatMap(section => section.items) ?? []));
+      }
+      content.append(heading(route.title));
+      if (route.type === 'collection' && route.id.startsWith('VL')) {
+        const play = button(loadingPlaylist === route.id ? 'Loading playlist…' : 'Play playlist',
+          'btn button-accent playlist-play', () => native?.playPlaylist(route.id), 'play-fill');
+        play.disabled = loadingPlaylist === route.id;
+        content.append(play);
+      }
+    }
+    if (route.type === 'library' && connected) {
+      const links = element('div', 'library-links');
+      links.append(button('Liked songs', 'btn button-glass', () => openCollection({ id: 'VLLM', title: 'Liked songs' })),
+        button('Playlists', 'btn button-glass', () => {
+          history.push(route);
+          navigate(pages.playlists, true);
+        }));
+      content.append(links);
+    }
+    if (!canBrowse() && route.type !== 'home') {
+      content.append(status('Connect YouTube Music to view ' + (route.type === 'playlists' ? 'your playlists.' : 'your library.'), {
+        label: 'Connect YouTube Music', action: () => native?.connect(),
+      }));
+    } else if (canBrowse()) {
+      renderCatalog();
+    } else {
+      const section = element('section', 'section');
+      section.append(button('Search YouTube Music', 'btn glass button-glass', () => navigate(pages.search)));
+      content.append(section);
+    }
+  }
+  content.scrollTop = scroll;
+}
+
+function renderSettings() {
+  content.append(heading('Settings'));
+  const settings = element('section', 'empty glass settings-panel');
+  settings.append(element('h2', '', 'Playback'));
+  const label = element('label', 'settings-switch');
+  const autoplay = element('input', 'form-check-input');
+  autoplay.id = 'autoplay-setting';
+  autoplay.type = 'checkbox';
+  autoplay.checked = playback.autoplay;
+  autoplay.addEventListener('change', () => native?.autoplay(autoplay.checked));
+  label.append(autoplay, document.createTextNode('Autoplay similar songs'));
+  settings.append(label, element('p', '', 'Continue with YouTube Music recommendations when the queue ends.'));
+  const account = element('section', 'empty glass settings-panel');
+  account.append(element('h2', '', 'YouTube Music'),
+    button(connected ? 'Manage connected account' : 'Connect YouTube Music',
+      'btn button-glass', () => connected ? showSheet('account') : native?.connect()));
+  content.append(settings, account);
+}
+
+function clearSuggestions() {
+  clearTimeout(suggestTimer);
+  if (suggestionRequest) native?.suggest?.(0, '');
+  suggestionRequest = 0;
+  byId('search-suggestions')?.replaceChildren();
+}
+
+function requestSuggestions(term) {
+  clearSuggestions();
+  if (term.length < 2 || !native?.suggest) return;
+  suggestTimer = setTimeout(() => {
+    suggestionRequest = ++sequence;
+    native.suggest(suggestionRequest, term);
+  }, 250);
+}
+
+function renderSearch() {
+  content.append(heading('Search', 'Find songs, artists, and playlists on YouTube Music.'));
+  const form = element('form', 'search-form glass');
+  const field = element('input', 'search-field form-control');
+  field.type = 'search';
+  field.setAttribute('aria-label', 'Search songs or artists or playlists');
+  field.enterKeyHint = 'search';
+  field.autocomplete = 'off';
+  field.placeholder = 'Songs, artists, playlists';
+  field.maxLength = 200;
+  field.required = true;
+  field.value = search.query;
+  const submit = element('button', 'btn button-accent', 'Search');
+  submit.type = 'submit';
+  form.append(icon('search'), field, submit);
+  field.id = 'search-query';
+  field.addEventListener('input', () => {
+    search.query = field.value;
+    requestSuggestions(field.value.trim());
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const term = field.value.trim();
+    if (!term) return;
+    field.blur();
+    beginSearch(term);
+  });
+  const results = element('div');
+  results.id = 'search-results';
+  const suggestions = element('div', 'search-suggestions');
+  suggestions.id = 'search-suggestions';
+  content.append(form, suggestions, results);
+  renderSearchResults();
+}
+
+function renderSearchResults() {
+  const results = byId('search-results');
+  if (!results) return;
+  results.replaceChildren();
+  if (search.loading) results.append(status('Searching YouTube Music…', { loading: true }));
+  if (search.error) results.append(status(search.error, { label: 'Retry', action: () => beginSearch(search.submitted, true) }));
+  if (search.items.length) displayItems(results, search.items, { title: 'Results' });
+  else if (search.submitted && !search.loading && !search.error) results.append(status('No matches. Try another song, artist, or playlist.'));
+}
+
+function beginSearch(term, keepResults = false) {
+  clearSuggestions();
+  finishRefresh(search.request);
+  search = { query: keepResults ? search.query : term, submitted: term, request: ++sequence, loading: true,
+    items: keepResults ? search.items : [] };
+  renderSearchResults();
+  if (native) native.search(search.request, term);
+  else {
+    search.loading = false;
+    search.error = 'Search is available in the Android app.';
+    renderSearchResults();
+  }
+}
+
+function renderCatalog() {
+  const data = catalog.get(route.id);
+  const sections = data?.sections ?? [];
+  if (data?.error) content.append(status(data.error, { label: 'Retry', action: () => requestCatalog(data.failedCursor) }));
+  if (sections.length === 0) {
+    if (!data || data.loading) content.append(status('Loading from YouTube Music…', { loading: true }));
+    else if (!data.error) content.append(status('Nothing to show here yet.'));
+  }
+  for (const section of sections) {
+    if (section.items.length === 0) continue;
+    displayItems(content, section.items, { title: section.title, cards: route.type === 'home' });
+  }
+  if (data?.continuation && !data.error) {
+    const sentinel = element('div', 'page-sentinel');
+    content.append(sentinel);
+    if (data.loading) {
+      sentinel.append(status('Loading more…', { loading: true }));
+    } else {
+      pageObserver.observe(sentinel);
+    }
+  }
+}
+
+function loadNextPage() {
+  const data = catalog.get(route.id);
+  if (!data?.continuation || data.loading || data.error || data.cursors.has(data.continuation)) return;
+  requestCatalog(data.continuation);
+}
+
+function requestCatalog(cursor = '', refreshing = false) {
+  if (!native || !canBrowse()) return;
+  if (pendingCatalog) {
+    finishRefresh(pendingCatalog.request);
+    const prior = catalog.get(pendingCatalog.id);
+    if (prior) prior.loading = false;
+  }
+  const current = catalog.get(route.id);
+  const data = (cursor || refreshing) && current ? current : { sections: [], cursors: new Set() };
+  data.error = '';
+  data.loading = true;
+  catalog.set(route.id, data);
+  pendingCatalog = { request: ++sequence, id: route.id, cursor };
+  if (refreshing) refreshRequest = pendingCatalog.request;
+  native.browse(pendingCatalog.request, route.id, cursor);
+  render();
+}
+
+function mergeSections(existing, incoming) {
+  const result = existing.map(section => ({ title: section.title, items: [...section.items] }));
+  for (const addition of incoming) {
+    const previous = result.find(section => section.title === addition.title);
+    if (!previous) {
+      result.push(addition);
+      continue;
+    }
+    const known = new Set(previous.items.map(item => item.type + ':' + item.id));
+    for (const item of addition.items) {
+      const key = item.type + ':' + item.id;
+      if (!known.has(key)) {
+        known.add(key);
+        previous.items.push(item);
+      }
+    }
+  }
+  return result;
+}
+
+function navigate(destination, keepHistory = false) {
+  if (route.type === 'search' && destination.type !== 'search') clearSuggestions();
+  if (!keepHistory) history.length = 0;
+  route = destination;
+  render(true);
+  const data = catalog.get(route.id);
+  if (canBrowse() && !data?.received && !data?.error && pendingCatalog?.id !== route.id) requestCatalog();
+}
+
+function openCollection(collection) {
+  history.push(route);
+  navigate({ type: 'collection', id: collection.id, title: collection.title, art: collection.art, origin: route.origin ?? route.type }, true);
+}
+
+function back() {
+  if (sheet.open) {
+    sheet.close();
+    return true;
+  }
+  if (fullPlayer.open) {
+    fullPlayer.close();
+    return true;
+  }
+  if (history.length) {
+    navigate(history.pop(), true);
+    return true;
+  }
+  if (route.type !== 'home') {
+    navigate(pages.home);
+    return true;
+  }
+  return false;
+}
+
+function showSheet(type) {
+  dialogType = type;
+  renderSheet();
+  if (!sheet.open) sheet.showModal();
+}
+
+function renderSheet() {
+  const focusedControl = document.activeElement?.id;
+  const body = byId('sheet-content');
+  body.replaceChildren();
+  if (dialogType === 'account') {
+    byId('sheet-title').textContent = 'YouTube Music';
+    body.append(element('p', 'sheet-copy', 'Your recommendations, library, and playlists use your connected account.'));
+    body.append(button('Disconnect account', 'btn button-glass', () => {
+      sheet.close();
+      native?.disconnect();
+    }));
+    return;
+  }
+  byId('sheet-title').textContent = 'Queue';
+  if (!playback.queue.length) {
+    body.append(element('p', 'sheet-copy', 'Add a song and it will appear here.'));
+    return;
+  }
+  const controls = element('div', 'library-links queue-controls');
+  const shuffle = button('Shuffle', 'btn button-glass d-flex align-items-center gap-2',
+    () => native?.control('shuffle', 0), 'shuffle');
+  shuffle.id = 'queue-shuffle';
+  shuffle.setAttribute('aria-pressed', String(Boolean(playback.shuffle)));
+  const repeat = button(['Repeat off', 'Repeat one', 'Repeat all'][playback.repeat] ?? 'Repeat off',
+    'btn button-glass d-flex align-items-center gap-2', () => native?.control('repeat', 0), 'repeat');
+  repeat.id = 'queue-repeat';
+  controls.append(shuffle, repeat);
+  body.append(controls);
+  const rows = element('div', 'item-list');
+  playback.queue.forEach((item, index) => rows.append(itemView(item, {
+    active: playback.current === index,
+    choose: () => native?.control('queue', index),
+  })));
+  body.append(rows);
+  if (focusedControl === shuffle.id || focusedControl === repeat.id) byId(focusedControl).focus();
+}
+
+function renderPlayback() {
+  const item = playback.queue[playback.current];
+  byId('player').hidden = !item;
+  if (!item && fullPlayer.open) fullPlayer.close();
+  const autoplay = byId('autoplay-setting');
+  if (autoplay) autoplay.checked = playback.autoplay ?? true;
+  const artwork = item?.art ?? '';
+  if (lastArtwork !== artwork) {
+    setArtwork(byId('player-art'), artwork, 'music-note-beamed');
+    setArtwork(byId('full-art'), artwork, 'music-note-beamed');
+    lastArtwork = artwork;
+  }
+  const title = item?.title || 'Nothing playing';
+  const subtitle = playback.retrying ? 'Retrying audio…' : playback.error ? 'Couldn’t play this track. Tap retry.'
+    : playback.loading ? 'Loading audio…' : item?.artist || '';
+  byId('player-title').textContent = byId('full-title').textContent = title;
+  byId('player-subtitle').textContent = byId('full-subtitle').textContent = subtitle;
+  for (const id of ['play', 'full-play']) {
+    const play = byId(id);
+    play.setAttribute('aria-label', playback.retrying ? 'Pause retrying' : playback.error ? 'Retry playback' : playback.playing ? 'Pause' : 'Play');
+    play.replaceChildren(icon(playback.retrying ? 'pause-fill' : playback.error ? 'arrow-clockwise' : playback.playing ? 'pause-fill' : 'play-fill'));
+    play.disabled = !item;
+  }
+  byId('previous').disabled = !item;
+  byId('next').disabled = byId('full-next').disabled =
+    !(playback.next ?? playback.current < playback.queue.length - 1);
+  byId('full-shuffle').setAttribute('aria-pressed', String(Boolean(playback.shuffle)));
+  const repeat = byId('full-repeat');
+  repeat.setAttribute('aria-label', ['Repeat off', 'Repeat one', 'Repeat all'][playback.repeat] ?? 'Repeat off');
+  repeat.setAttribute('aria-pressed', String(Boolean(playback.repeat)));
+  repeat.replaceChildren(icon(playback.repeat === 1 ? 'repeat-1' : 'repeat'));
+  if (sheet.open && dialogType === 'queue') renderSheet();
+}
+
+function time(milliseconds) {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function describePosition(seek, position) {
+  const elapsed = time(position);
+  const description = timeline.duration ? elapsed + ' of ' + time(timeline.duration) : elapsed;
+  if (seek.getAttribute('aria-valuetext') !== description) seek.setAttribute('aria-valuetext', description);
+  seek.style.setProperty('--seek-position', (Number(seek.value) / 10) + '%');
+  byId('elapsed').textContent = elapsed;
+}
+
+function renderPosition() {
+  const seek = byId('seek');
+  seek.disabled = !timeline.seekable || !timeline.duration;
+  if (!dragging) {
+    seek.value = timeline.duration ? Math.round(1000 * timeline.position / timeline.duration) : 0;
+    describePosition(seek, timeline.position);
+  }
+  byId('duration').textContent = time(timeline.duration);
+}
+
+function notify(message) {
+  const notice = byId('notice');
+  notice.textContent = message;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 3600);
+}
+
+function showRefresh(message) {
+  const indicator = byId('refresh-status');
+  indicator.textContent = message;
+  indicator.hidden = !message;
+}
+
+function finishRefresh(request) {
+  if (refreshRequest !== request) return;
+  refreshRequest = null;
+  showRefresh('');
+}
+
+function refreshScreen() {
+  if (route.type === 'search' && search.submitted && !search.loading && native) {
+    showRefresh('Refreshing search…');
+    beginSearch(search.submitted, true);
+    refreshRequest = search.request;
+  } else if (canBrowse() && native) {
+    for (const id of catalog.keys()) if (id !== route.id) catalog.delete(id);
+    showRefresh('Refreshing from YouTube Music…');
+    requestCatalog('', true);
+  } else {
+    showRefresh('');
+    notify('Nothing to refresh on this screen.');
+  }
+}
+
+content.addEventListener('touchstart', event => {
+  const touch = event.touches[0];
+  pullStart = content.scrollTop <= 1 && event.touches.length === 1
+    ? { x: touch.clientX, y: touch.clientY, distance: 0 } : null;
+}, { passive: true });
+content.addEventListener('touchmove', event => {
+  if (!pullStart || refreshRequest !== null || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  const distance = touch.clientY - pullStart.y;
+  if (Math.abs(touch.clientX - pullStart.x) > Math.max(16, distance * .7) || distance < -12 || content.scrollTop > 1) {
+    pullStart = null;
+    showRefresh('');
+    return;
+  }
+  pullStart.distance = distance;
+  showRefresh(distance < 20 ? '' : distance >= 68 ? 'Release to refresh' : 'Pull down to refresh');
+}, { passive: true });
+content.addEventListener('touchend', () => {
+  const shouldRefresh = pullStart?.distance >= 68 && refreshRequest === null;
+  pullStart = null;
+  if (shouldRefresh) refreshScreen();
+  else if (refreshRequest === null) showRefresh('');
+}, { passive: true });
+content.addEventListener('touchcancel', () => {
+  pullStart = null;
+  if (refreshRequest === null) showRefresh('');
+}, { passive: true });
+
+window.melodixEvent = (event, data) => {
+  switch (event) {
+    case 'account': {
+      if (data.revision === accountRevision) return;
+      const wasConnected = connected;
+      accountRevision = data.revision;
+      connected = data.connected;
+      catalog.clear();
+      pendingCatalog = null;
+      refreshRequest = null;
+      showRefresh('');
+      byId('account-label').textContent = connected ? 'Connected' : 'Connect';
+      byId('account').classList.toggle('connected', connected);
+      if (connected && data.returnHome) navigate(pages.home);
+      else if (!connected && wasConnected && route.type === 'collection') navigate(pages.library);
+      else {
+        render();
+        if (canBrowse()) requestCatalog();
+      }
+      break;
+    }
+    case 'playlistLoading': {
+      const previous = loadingPlaylist;
+      loadingPlaylist = data;
+      if (route.id && (route.id === previous || route.id === data)) render();
+      break;
+    }
+    case 'suggestions': {
+      if (!suggestionRequest || data.request !== suggestionRequest || route.type !== 'search') return;
+      const suggestions = byId('search-suggestions');
+      suggestions.replaceChildren();
+      for (const term of data.items) {
+        suggestions.append(button(term, 'btn button-glass suggestion', () => {
+          const input = byId('search-query');
+          input.value = term;
+          input.blur();
+          beginSearch(term);
+        }));
+      }
+      break;
+    }
+    case 'search':
+      if (data.request !== search.request) return;
+      Object.assign(search, { items: data.items ?? search.items, loading: false, error: data.error });
+      finishRefresh(data.request);
+      if (route.type === 'search') renderSearchResults();
+      break;
+    case 'catalog': {
+      if (data.request !== pendingCatalog?.request) return;
+      const { id, cursor } = pendingCatalog;
+      pendingCatalog = null;
+      finishRefresh(data.request);
+      const state = catalog.get(id);
+      if (!state) return;
+      state.loading = false;
+      if (data.error) {
+        state.error = data.error;
+        state.failedCursor = cursor;
+      } else {
+        state.sections = cursor ? mergeSections(state.sections, data.page.sections) : data.page.sections;
+        state.received = true;
+        if (!cursor) state.cursors.clear();
+        else state.cursors.add(cursor);
+        state.cover = data.page.cover || (cursor ? state.cover : '');
+        state.continuation = state.cursors.has(data.page.continuation) ? '' : data.page.continuation;
+      }
+      if (route.id === id) render();
+      break;
+    }
+    case 'playback':
+      playback = data;
+      renderPlayback();
+      break;
+    case 'position':
+      timeline = data;
+      renderPosition();
+      break;
+    case 'notice':
+      notify(data);
+      break;
+  }
+};
+
+window.melodixBack = back;
+byId('brand').addEventListener('click', () => navigate(pages.home));
+for (const control of document.querySelectorAll('[data-page]')) {
+  control.addEventListener('click', () => navigate(pages[control.dataset.page]));
+}
+byId('account').addEventListener('click', () => connected ? showSheet('account') : native?.connect());
+byId('now-playing').addEventListener('click', () => {
+  if (!fullPlayer.open) fullPlayer.showModal();
+});
+byId('close-full-player').addEventListener('click', () => fullPlayer.close());
+byId('full-queue').addEventListener('click', () => showSheet('queue'));
+for (const [id, command] of [['full-play', 'toggle'], ['full-next', 'next'], ['full-shuffle', 'shuffle'], ['full-repeat', 'repeat']]) {
+  byId(id).addEventListener('click', () => native?.control(command, 0));
+}
+byId('close-sheet').addEventListener('click', () => sheet.close());
+sheet.addEventListener('close', () => { dialogType = null; });
+byId('previous').addEventListener('click', () => native?.control('previous', 0));
+byId('play').addEventListener('click', () => native?.control('toggle', 0));
+byId('next').addEventListener('click', () => native?.control('next', 0));
+const seeker = byId('seek');
+seeker.addEventListener('pointerdown', () => { dragging = true; });
+seeker.addEventListener('input', () => {
+  describePosition(seeker, Number(seeker.value) * timeline.duration / 1000);
+});
+seeker.addEventListener('change', () => {
+  native?.control('seek', Math.round(Number(seeker.value) * timeline.duration / 1000));
+  dragging = false;
+});
+seeker.addEventListener('pointerup', () => { dragging = false; });
+seeker.addEventListener('pointercancel', () => { dragging = false; });
+render();
+renderPlayback();
+native?.ready();

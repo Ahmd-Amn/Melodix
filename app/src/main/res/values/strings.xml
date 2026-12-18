@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Melodix</string>
+    <string name="close">Close</string>
+    <string name="connect_account">Connect YouTube Music</string>
+    <string name="opening_google_sign_in">Opening Google sign-in…</string>
+    <string name="sign_in_on_google">Sign in on Google’s page below.</string>
+    <string name="sign_in_load_failed">Google sign-in couldn’t load. Check your connection and try again.</string>
+    <string name="retry_connection">Retry</string>
+</resources>
