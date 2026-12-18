@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src https://i.ytimg.com https://i9.ytimg.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>Melodix</title>
+  <link rel="stylesheet" href="bootstrap.min.css">
+  <link rel="stylesheet" href="bootstrap-icons.min.css">
+  <link rel="stylesheet" href="tailwind.min.css">
+  <link rel="stylesheet" href="glass.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell mx-auto flex min-h-0 w-full flex-col">
+    <header class="top-bar d-flex align-items-center justify-content-between gap-3">
+      <button type="button" class="brand d-flex align-items-center gap-2" id="brand" aria-label="Melodix home">
+        <span class="brand-icon" aria-hidden="true"><i class="bi bi-soundwave"></i></span>
+        <span>Melodix</span>
+      </button>
+      <div class="d-flex align-items-center gap-2">
+      <button class="btn glass account-button d-flex align-items-center gap-2" id="account" type="button">
+        <i class="bi bi-person-circle" aria-hidden="true"></i><span id="account-label">Connect</span>
+      </button>
+      </div>
+    </header>
+    <div id="refresh-status" class="refresh-status" role="status" hidden></div>
+
+    <main id="content" class="content min-h-0 flex-1" aria-label="Music"></main>
+
+    <footer class="dock shrink-0">
+      <section class="player glass" id="player" aria-label="Now playing" hidden>
+        <div class="player-row d-flex align-items-center gap-2">
+          <button id="now-playing" type="button" class="now-playing d-flex align-items-center gap-2 text-start min-w-0 flex-1" aria-label="Open Now Playing" aria-describedby="player-title player-subtitle">
+            <span id="player-art" class="art player-art"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span>
+            <span class="player-meta min-w-0 flex-1">
+              <span id="player-title" class="item-title">Nothing playing</span>
+              <span id="player-subtitle" class="item-subtitle">Choose a song to listen</span>
+            </span>
+            <i class="bi bi-chevron-up queue-indicator" aria-hidden="true"></i>
+          </button>
+          <button class="icon-button play-button" id="play" type="button" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+          <button class="icon-button" id="next" type="button" aria-label="Next track"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+        </div>
+      </section>
+
+      <nav class="navigation glass d-flex justify-content-around" aria-label="Main">
+        <button class="nav-button" type="button" data-page="home" aria-current="page"><i class="bi bi-house" aria-hidden="true"></i>Home</button>
+        <button class="nav-button" type="button" data-page="search"><i class="bi bi-search" aria-hidden="true"></i>Search</button>
+        <button class="nav-button" type="button" data-page="library"><i class="bi bi-collection" aria-hidden="true"></i>Library</button>
+        <button class="nav-button" type="button" data-page="settings"><i class="bi bi-gear" aria-hidden="true"></i>Settings</button>
+      </nav>
+      <div id="notice" class="notice glass" role="status" hidden></div>
+    </footer>
+
+    <dialog id="full-player" class="full-player" aria-labelledby="full-player-heading">
+      <div class="full-player-layout">
+        <header class="full-player-header">
+          <button type="button" class="icon-button" id="close-full-player" aria-label="Minimize player"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+          <h2 id="full-player-heading">Now playing</h2>
+          <button type="button" class="icon-button" id="full-queue" aria-label="Open queue"><i class="bi bi-music-note-list" aria-hidden="true"></i></button>
+        </header>
+        <div class="full-art-frame"><span id="full-art" class="art full-art"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span></div>
+        <div class="full-track">
+          <p id="full-title" class="item-title"></p>
+          <p id="full-subtitle" class="item-subtitle"></p>
+        </div>
+        <div class="player full-player-controls glass">
+          <div class="seek-row d-flex align-items-center min-w-0">
+            <span id="elapsed" aria-hidden="true">0:00</span>
+            <input type="range" class="form-range min-w-0 flex-1" id="seek" min="0" max="1000" value="0" aria-label="Playback position" disabled>
+            <span id="duration" aria-hidden="true">0:00</span>
+          </div>
+          <div class="full-transport">
+            <button type="button" class="icon-button" id="full-shuffle" aria-label="Shuffle" aria-pressed="false"><i class="bi bi-shuffle" aria-hidden="true"></i></button>
+            <button type="button" class="icon-button" id="previous" aria-label="Previous track"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+            <button type="button" class="icon-button play-button" id="full-play" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+            <button type="button" class="icon-button" id="full-next" aria-label="Next track"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+            <button type="button" class="icon-button" id="full-repeat" aria-label="Repeat off" aria-pressed="false"><i class="bi bi-repeat" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="sheet" class="sheet glass" aria-labelledby="sheet-title">
+      <div class="sheet-top d-flex align-items-center justify-content-between gap-2">
+        <h2 id="sheet-title"></h2>
+        <button type="button" class="icon-button compact" id="close-sheet" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <div id="sheet-content"></div>
+    </dialog>
+  </div>
+</body>
+</html>
