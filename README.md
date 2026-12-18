@@ -6,6 +6,8 @@ The Media3 player handles the queue, background playback, and Android media cont
 
 ## Build and install
 
+Install [Melodix](Melodix.apk) on android.
+
 Use JDK 17 or later, Android SDK platform 36, and Android SDK Build-Tools 35.0.0. Android Studio can install the SDK and open this directory as a project.
 
 ```sh
