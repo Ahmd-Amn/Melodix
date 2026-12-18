@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Playlist artwork layout check</title>
+<iframe src="../app/src/main/assets/ui/index.html" width="390" height="600"></iframe>
+<output>Running</output>
+<script>
+document.querySelector('iframe').onload = event => {
+  const app = event.target.contentWindow;
+  const cover = 'https://i.ytimg.com/vi/example/cover.jpg';
+  for (const [art, items, tiles] of [
+    [cover, [{ art: cover + '?other' }], 1],
+    ['', [{ art: cover }, { art: cover }, { art: cover + '?other' }], 2],
+    ['', [], 0],
+  ]) {
+    const canvas = app.playlistCanvas(art, items);
+    app.document.body.append(canvas);
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width !== 220 || bounds.height !== 220 || canvas.querySelectorAll('img').length !== tiles) {
+      throw new Error('Unexpected artwork dimensions or thumbnail count');
+    }
+    canvas.remove();
+  }
+  document.querySelector('output').textContent = 'Passed';
+};
+</script>

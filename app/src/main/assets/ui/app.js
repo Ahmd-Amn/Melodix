@@ -90,41 +90,16 @@ function setArtwork(container, url, fallback) {
 }
 
 function playlistCanvas(art, items) {
-  const canvas = element('canvas', 'playlist-canvas');
-  canvas.width = 720;
-  canvas.height = 336;
+  const canvas = element('div', 'playlist-canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  const context = canvas.getContext('2d');
-  if (!context) return canvas;
   const direct = artworkUrl(art);
   const covers = direct ? [direct] : [...new Set(items.map(item => artworkUrl(item.art)).filter(Boolean))].slice(0, 4);
-  const colors = getComputedStyle(document.documentElement);
-  const base = colors.getPropertyValue('--panel').trim();
-  const detail = colors.getPropertyValue('--edge').trim();
-  context.fillStyle = base;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  const columns = covers.length > 1 ? 2 : 1;
-  const rows = covers.length > 2 ? 2 : 1;
-  const width = canvas.width / columns;
-  const height = canvas.height / rows;
-  for (let i = 0; i < columns * rows; i++) {
-    const x = width * (i % columns);
-    const y = height * Math.floor(i / columns);
-    context.strokeStyle = detail;
-    context.strokeRect(x + 1, y + 1, width - 2, height - 2);
-    if (!covers[i]) continue;
-    const image = new Image();
-    image.referrerPolicy = 'no-referrer';
-    image.addEventListener('load', () => {
-      if (!canvas.isConnected) return;
-      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-      const sourceWidth = width / scale;
-      const sourceHeight = height / scale;
-      context.drawImage(image, (image.naturalWidth - sourceWidth) / 2,
-        (image.naturalHeight - sourceHeight) / 2, sourceWidth, sourceHeight, x, y, width, height);
-    }, { once: true });
-    image.src = covers[i];
+  for (const cover of covers) {
+    const tile = element('span', 'art');
+    setArtwork(tile, cover, 'music-note-beamed');
+    canvas.append(tile);
   }
+  if (!covers.length) canvas.append(icon('music-note-beamed'));
   return canvas;
 }
 

@@ -215,8 +215,19 @@ final class CatalogPage {
         if (images == null) images = object(object(thumbnail, "croppedSquareThumbnailRenderer"), "thumbnail");
         if (images == null) images = thumbnail;
         var choices = images == null ? null : images.optJSONArray("thumbnails");
-        var artwork = choices == null ? null : choices.optJSONObject(choices.length() - 1);
-        return field(artwork, "url");
+        String url = "";
+        long largest = -1;
+        for (int i = 0; choices != null && i < choices.length(); i++) {
+            var image = choices.optJSONObject(i);
+            String candidate = field(image, "url");
+            if (candidate.isEmpty()) continue;
+            long area = (long) Math.max(0, image.optInt("width")) * Math.max(0, image.optInt("height"));
+            if (area >= largest) {
+                largest = area;
+                url = candidate;
+            }
+        }
+        return url;
     }
 
     private static JSONObject column(JSONObject renderer, int index) {
