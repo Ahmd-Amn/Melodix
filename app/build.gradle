@@ -2,9 +2,19 @@ plugins {
     id 'com.android.application' version '8.11.1'
 }
 
+def rustCatalog = providers.gradleProperty('rustCatalog').map { it.toBoolean() }.getOrElse(false)
+def catalogCrate = rootProject.file('rust/catalog-ids')
+def catalogLibraries = layout.buildDirectory.dir('generated/catalogJniLibs')
+
 android {
     namespace 'app.melodix'
     compileSdk 36
+    if (rustCatalog) {
+        sourceSets.main.java.srcDir new File(catalogCrate, 'java')
+        sourceSets.main.jniLibs.srcDir catalogLibraries
+    } else {
+        sourceSets.main.java.srcDir 'src/catalog/java'
+    }
 
     defaultConfig {
         applicationId 'app.melodix'
@@ -28,4 +38,13 @@ dependencies {
     implementation 'androidx.core:core:1.16.0'
     implementation 'com.github.TeamNewPipe:NewPipeExtractor:v0.26.4'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}
+
+if (rustCatalog) {
+    def buildCatalog = tasks.register('buildRustCatalog', Exec) {
+        workingDir rootDir
+        commandLine 'rust-anything', 'build', catalogCrate, '--profile', 'android',
+                '--jni-libs', catalogLibraries.get().asFile
+    }
+    tasks.named('preBuild').configure { dependsOn buildCatalog }
 }

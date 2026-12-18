@@ -82,7 +82,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(16, 18, 17));
+        web.setBackgroundColor(Color.rgb(8, 19, 15));
         var settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
@@ -109,7 +109,7 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Bridge(), "Melodix");
         var root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(16, 18, 17));
+        root.setBackgroundColor(Color.rgb(8, 19, 15));
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             var edges = insets.getInsets(WindowInsetsCompat.Type.systemBars()

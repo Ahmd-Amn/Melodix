@@ -8,7 +8,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 final class CatalogPage {
     private static final Set<String> SHELVES = new HashSet<>(Arrays.asList(
@@ -18,7 +17,6 @@ final class CatalogPage {
             "appendContinuationItemsAction", "reloadContinuationItemsCommand"));
     private static final Set<String> ITEMS = new HashSet<>(Arrays.asList(
             "musicTwoRowItemRenderer", "musicResponsiveListItemRenderer", "musicMultiRowListItemRenderer", "playlistPanelVideoRenderer"));
-    private static final Pattern VIDEO = Pattern.compile("[A-Za-z0-9_-]{11}");
     private final JSONArray sections = new JSONArray();
     private JSONArray looseItems = new JSONArray();
     private final Set<String> looseIds = new HashSet<>();
@@ -205,7 +203,7 @@ final class CatalogPage {
             var play = object(object(overlay, "content"), "musicPlayButtonRenderer");
             id = field(object(object(play, "playNavigationEndpoint"), "watchEndpoint"), "videoId");
         }
-        if (!VIDEO.matcher(id).matches()) return null;
+        if (!CatalogIds.isVideoId(id)) return null;
         return new JSONObject().put("id", id).put("title", title).put("artist", subtitle)
                 .put("type", "track").put("art", artwork(renderer));
     }

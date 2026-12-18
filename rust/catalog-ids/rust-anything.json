@@ -1,0 +1,34 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/ban/Project/Melodix/app/src/catalog/java",
+  "unit": "app/melodix/CatalogIds.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "catalog-ids",
+  "exports": [
+    {
+      "name": "isVideoId",
+      "file": "app/melodix/CatalogIds.java",
+      "line": 10,
+      "params": [
+        {
+          "name": "id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "boolean",
+      "prototype": "app.melodix.CatalogIds.isVideoId(String id)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "bindings"
+}

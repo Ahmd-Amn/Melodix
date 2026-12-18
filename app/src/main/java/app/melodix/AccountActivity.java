@@ -51,7 +51,7 @@ public final class AccountActivity extends Activity {
         initialSession = MusicAccount.sessionCredential();
         var root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(16, 18, 17));
+        root.setBackgroundColor(Color.rgb(8, 19, 15));
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             var edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             view.setPadding(edges.left, edges.top, edges.right, edges.bottom);

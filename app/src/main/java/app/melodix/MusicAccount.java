@@ -37,7 +37,6 @@ final class MusicAccount {
     static final String LIBRARY = "FEmusic_library_landing";
     static final String PLAYLISTS = "FEmusic_liked_playlists";
     private static final String CLIENT_VERSION = "1.20260114.03.00";
-    private static final Pattern VIDEO = Pattern.compile("[A-Za-z0-9_-]{11}");
     private static final Pattern COLLECTION = Pattern.compile("(?:VL|MPREb_|UC)[A-Za-z0-9_-]{1,160}");
     private static final MediaType JSON = MediaType.get("application/json");
     private final OkHttpClient http = new OkHttpClient.Builder()
@@ -146,7 +145,7 @@ final class MusicAccount {
     static MediaItem mediaItem(JSONObject track) {
         if (track == null || "collection".equals(track.optString("type"))) return null;
         String id = track.optString("id");
-        if (!VIDEO.matcher(id).matches()) return null;
+        if (!CatalogIds.isVideoId(id)) return null;
         var metadata = new MediaMetadata.Builder().setTitle(track.optString("title")).setArtist(track.optString("artist"));
         var artwork = Uri.parse(track.optString("art"));
         if (MainActivity.isArtwork(artwork)) metadata.setArtworkUri(artwork);

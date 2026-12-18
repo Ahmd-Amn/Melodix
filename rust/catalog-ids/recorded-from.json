@@ -1,0 +1,45 @@
+{
+  "unit": "app/melodix/CatalogIds.java",
+  "files": 1,
+  "fingerprint": "32fd6e6402cdc63b",
+  "file_sha256": {
+    "app/melodix/CatalogIds.java": "33a60c5696c000502dd223589aa7d60a2d79c934ff9142a3ed2aa5b2f7ca7717"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Kuala_Lumpur"
+  },
+  "locale": {
+    "LC_ALL": "C.UTF-8",
+    "LC_CTYPE": "C.UTF-8",
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 230,
+  "cases_hash": "a11eb3b37f78ad0a",
+  "generated": 230,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "java",
+    "version": "openjdk version \"21.0.13.1\" 2026-11-17"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/catalog-ids",
+      "--inputs",
+      "/tmp/melodix-jdk/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

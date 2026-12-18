@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 import okhttp3.OkHttpClient;
 import okhttp3.RequestBody;
@@ -31,7 +30,6 @@ import static org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeS
 final class ExtractorMusicSource implements YouTubeMusicSource {
     static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
-    private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
 
     ExtractorMusicSource() {
         NewPipe.init(new HttpDownloader());
@@ -54,7 +52,7 @@ final class ExtractorMusicSource implements YouTubeMusicSource {
                 } catch (ExtractionException malformedResult) {
                     continue;
                 }
-                if (!VIDEO_ID.matcher(id).matches()) {
+                if (!CatalogIds.isVideoId(id)) {
                     continue;
                 }
                 var images = song.getThumbnails();
@@ -69,7 +67,7 @@ final class ExtractorMusicSource implements YouTubeMusicSource {
 
     @Override
     public String resolveAudio(String trackId) throws IOException {
-        if (!VIDEO_ID.matcher(trackId).matches()) {
+        if (!CatalogIds.isVideoId(trackId)) {
             throw new IOException("Invalid YouTube Music track");
         }
         try {
