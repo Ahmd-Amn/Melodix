@@ -36,6 +36,8 @@ final class AppUpdates {
     private long nextCheck;
     private boolean foreground;
     private boolean busy;
+    private boolean checking;
+    private boolean reportCheck;
     private boolean waitingForPermission;
     private Release offer;
     private File ready;
@@ -63,19 +65,44 @@ final class AppUpdates {
             return;
         }
         if (busy || SystemClock.elapsedRealtime() < nextCheck) return;
+        startCheck();
+    }
+
+    void checkNow() {
+        if (offer != null || ready != null) {
+            present();
+            return;
+        }
+        if (busy && !checking) {
+            message("An update is downloading.");
+            return;
+        }
+        reportCheck = true;
+        message("Checking for updates…");
+        if (!checking) startCheck();
+    }
+
+    private void startCheck() {
         nextCheck = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(15);
-        busy = true;
+        checking = busy = true;
         workers.execute(() -> {
             Release found = null;
+            String status = "No update available.";
             try {
                 found = latest();
             } catch (Exception ignored) {
-                // No network, malformed release, or no published release: leave startup alone.
+                status = "Couldn’t check for updates. Please try again.";
             }
             Release result = found;
+            String outcome = status;
             activity.runOnUiThread(() -> {
-                busy = false;
+                checking = busy = false;
+                boolean manual = reportCheck;
+                reportCheck = false;
                 offer = result;
+                if (manual && result == null && foreground && !activity.isDestroyed() && !activity.isFinishing()) {
+                    message(outcome);
+                }
                 present();
             });
         });
@@ -88,7 +115,8 @@ final class AppUpdates {
     private Release latest() throws Exception {
         var request = new Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build();
         try (var response = http.newCall(request).execute()) {
-            if (!response.isSuccessful() || response.body() == null) return null;
+            if (response.code() == 404) return null;
+            if (!response.isSuccessful() || response.body() == null) throw new IOException("Release lookup failed");
             var release = new JSONObject(response.body().string());
             String tag = release.optString("tag_name");
             if (release.optBoolean("draft") || release.optBoolean("prerelease")
@@ -101,7 +129,7 @@ final class AppUpdates {
                 if (url.equals(asset.optString("browser_download_url")) && size > 0 && size <= MAX_BYTES)
                     return new Release(tag.startsWith("v") ? tag.substring(1) : tag, url, size);
             }
-            return null;
+            throw new IOException("Release APK unavailable");
         }
     }
 

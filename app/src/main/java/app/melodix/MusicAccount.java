@@ -96,6 +96,16 @@ final class MusicAccount {
         return tracks;
     }
 
+    void likeSong(String id) throws IOException {
+        try {
+            var target = new JSONObject().put("videoId", id);
+            var result = request("like/like", new JSONObject().put("target", target), null, true, true);
+            if (result.has("error") || !result.has("responseContext")) throw new IOException("Like failed");
+        } catch (JSONException error) {
+            throw new IOException("Invalid like response", error);
+        }
+    }
+
     List<MediaItem> radio(String id) throws IOException {
         try {
             var payload = new JSONObject().put("videoId", id).put("playlistId", "RDAMVM" + id);

@@ -36,7 +36,7 @@ function saveLists(lists) {
   return true;
 }
 
-function namePlaylist(id, track) {
+function namePlaylist(id, tracks = [], suggestedName = '') {
   const lists = storedList('device-playlists');
   const list = lists.find(entry => entry.id === id);
   const body = playlistDialog(list ? 'Rename playlist' : 'Create playlist');
@@ -46,7 +46,7 @@ function namePlaylist(id, track) {
   field.placeholder = 'Playlist name';
   field.maxLength = 120;
   field.required = true;
-  field.value = list?.name || '';
+  field.value = list?.name || suggestedName.slice(0, field.maxLength);
   const save = element('button', 'btn button-accent', 'Save');
   form.append(field, save);
   form.onsubmit = async event => {
@@ -55,43 +55,57 @@ function namePlaylist(id, track) {
     if (!name) return field.focus();
     if (!list && !await confirmAction('Create playlist “' + name + '”?', 'Create')) return;
     if (list) list.name = name;
-    else lists.push({ id: crypto.randomUUID(), name, tracks: track ? [track] : [] });
+    else lists.push({ id: crypto.randomUUID(), name, tracks });
     saveLists(lists);
   };
   body.append(form);
   field.focus();
 }
 
-function choosePlaylist(track) {
+function choosePlaylist(items, suggestedName = '') {
+  const tracks = [];
+  const ids = new Set();
+  for (const track of Array.isArray(items) ? items : [items]) {
+    if (!ids.has(track.id)) tracks.push(track);
+    ids.add(track.id);
+  }
   const body = playlistDialog('Save to playlist');
   const lists = storedList('device-playlists');
-  body.append(button('New playlist', 'btn button-accent', () => namePlaylist(null, track)));
+  body.append(button('New playlist', 'btn button-accent', () => namePlaylist(null, tracks, suggestedName)));
   for (const list of lists) {
+    const existing = new Set(list.tracks.map(item => item.id));
+    const additions = tracks.filter(item => !existing.has(item.id));
     const control = button(list.name, 'btn button-glass', () => {
-      list.tracks.push(track);
+      list.tracks = list.tracks.concat(additions);
       saveLists(lists);
     });
-    control.disabled = list.tracks.some(item => item.id === track.id);
+    control.disabled = !additions.length;
     body.append(control);
   }
 }
 
 function localLibrary() {
-  const section = element('section', 'section');
-  section.append(element('h2', '', 'On this device'), button('Create playlist', 'btn button-accent', () => namePlaylist()));
-  for (const list of storedList('device-playlists')) {
-    section.append(button(list.name + ' · ' + list.tracks.length, 'btn button-glass', () => {
+  const lists = storedList('device-playlists');
+  if (!lists.length) return;
+  const rows = element('div', 'item-list');
+  for (const list of lists) {
+    const count = list.tracks.length;
+    const item = { type: 'collection', title: list.name, art: list.tracks.find(track => track.art)?.art,
+      artist: 'Device · ' + count + (count === 1 ? ' song' : ' songs') };
+    const row = itemView(item, { choose: () => {
       history.push(route);
       navigate({ type: 'local', origin: 'library', key: list.id }, true);
-    }));
+    } });
+    row.querySelector('button').setAttribute('aria-label', 'Open ' + list.name + ', ' + item.artist);
+    rows.append(row);
   }
-  content.append(section);
+  content.append(rows);
 }
 
 function renderLocal() {
   const lists = storedList('device-playlists');
   const list = lists.find(entry => entry.id === route.key);
-  if (!list) return localLibrary();
+  if (!list) return navigate(pages.library, true);
   const play = button('Play playlist', 'btn button-accent', () => native?.playLocal(JSON.stringify(list.tracks)), 'play-fill');
   play.disabled = !list.tracks.length;
   content.append(canvasWithPlay('', list.tracks, play), heading(list.name),

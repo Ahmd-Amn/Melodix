@@ -64,9 +64,12 @@
           <button type="button" class="icon-button" id="full-queue" aria-label="Open queue"><i class="bi bi-music-note-list" aria-hidden="true"></i></button>
         </header>
         <div class="full-art-frame"><span id="full-art" class="art full-art"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span></div>
-        <div class="full-track">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <div class="full-track min-w-0">
           <p id="full-title" class="item-title"></p>
           <p id="full-subtitle" class="item-subtitle"></p>
+          </div>
+          <button type="button" class="icon-button shrink-0" id="song-menu" aria-label="Song options" aria-haspopup="dialog"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
         </div>
         <div class="player full-player-controls glass">
           <div class="seek-row d-flex align-items-center min-w-0">

@@ -327,9 +327,7 @@ public final class MainActivity extends Activity {
         if (controller != null) {
             for (int i = 0; i < controller.getMediaItemCount(); i++) {
                 MediaItem item = controller.getMediaItemAt(i);
-                var meta = item.mediaMetadata;
-                queue.put(json("id", item.mediaId, "title", string(meta.title), "artist", string(meta.artist),
-                        "art", string(meta.artworkUri)));
+                queue.put(trackJson(item));
             }
         }
         int current = controller == null || queue.length() == 0 ? -1 : controller.getCurrentMediaItemIndex();
@@ -345,6 +343,12 @@ public final class MainActivity extends Activity {
                 "autoplay", getSharedPreferences(PlaybackService.PREFERENCES, MODE_PRIVATE)
                         .getBoolean(PlaybackService.AUTOPLAY, true)));
         send("position", position());
+    }
+
+    private static JSONObject trackJson(MediaItem item) {
+        var meta = item.mediaMetadata;
+        return json("id", item.mediaId, "title", string(meta.title), "artist", string(meta.artist),
+                "art", string(meta.artworkUri));
     }
 
     private static String string(Object value) {
@@ -483,6 +487,11 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void checkForUpdates() {
+            main.post(updates::checkNow);
+        }
+
+        @JavascriptInterface
         public void connect() {
             main.post(() -> {
                 if (!changingAccount) startActivityForResult(new Intent(MainActivity.this, AccountActivity.class), ACCOUNT_REQUEST);
@@ -525,6 +534,45 @@ public final class MainActivity extends Activity {
                         main.post(() -> send("suggestions", json("request", request, "items", suggestions)));
                     } catch (IOException | RuntimeException ignored) {
                         // Suggestions are optional; submitting a search still works.
+                    }
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void likeSong(String id) {
+            if (!CatalogIds.isVideoId(id)) return;
+            main.post(() -> {
+                int revision = accountRevision;
+                workers.execute(() -> {
+                    boolean success = false;
+                    try {
+                        account.likeSong(id);
+                        success = true;
+                    } catch (IOException | RuntimeException ignored) {
+                        // Report the failed write to the song menu.
+                    }
+                    final boolean saved = success;
+                    main.post(() -> send("songLiked", json("id", id, "ok", saved && revision == accountRevision)));
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void importPlaylist(int request, String id) {
+            if (!MusicAccount.isPlaylist(id)) return;
+            main.post(() -> {
+                int revision = accountRevision;
+                workers.execute(() -> {
+                    var tracks = new JSONArray();
+                    try {
+                        for (var item : account.playlist(id)) tracks.put(trackJson(item));
+                        main.post(() -> send("importedPlaylist", revision == accountRevision
+                                ? json("request", request, "tracks", tracks)
+                                : json("request", request, "error", "Account changed. Try again.")));
+                    } catch (IOException | RuntimeException error) {
+                        main.post(() -> send("importedPlaylist", json("request", request,
+                                "error", "Couldn’t load the full playlist. Try again.")));
                     }
                 });
             });

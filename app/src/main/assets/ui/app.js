@@ -23,6 +23,7 @@ let pendingCatalog = null;
 let search = { query: '', request: 0, loading: false, items: [] };
 let playback = { queue: [], current: -1, autoplay: true };
 let loadingPlaylist = '';
+let importRequest = 0;
 let suggestTimer;
 let suggestionRequest = 0;
 let timeline = { position: 0, duration: 0, seekable: false };
@@ -242,20 +243,29 @@ function render(resetScroll = false) {
           const play = button(loadingPlaylist === route.id ? 'Loading…' : 'Play playlist', 'btn button-accent',
             () => native?.playPlaylist(route.id), 'play-fill');
           play.disabled = loadingPlaylist === route.id;
-          content.append(canvasWithPlay(data?.cover || route.art, tracks, play));
+          content.append(canvasWithPlay(data?.cover || route.art, tracks, play),
+            button('Save to device playlist', 'btn button-glass', () => {
+              const body = playlistDialog(route.title);
+              dialogType = 'import';
+              body.append(status('Loading full playlist…', { loading: true }));
+              importRequest = ++sequence;
+              native.importPlaylist(importRequest, route.id);
+            }, 'music-note-list'));
         } else content.append(playlistCanvas(data?.cover || route.art, tracks));
       }
       content.append(heading(route.title));
     }
-    if (route.type === 'library') localLibrary();
-    if (route.type === 'library' && connected) {
+    if (route.type === 'library') {
       const links = element('div', 'library-links');
-      links.append(button('Liked songs', 'btn button-glass', () => openCollection({ id: 'VLLM', title: 'Liked songs' })),
-        button('Playlists', 'btn button-glass', () => {
-          history.push(route);
-          navigate(pages.playlists, true);
-        }));
+      links.append(button('Playlists', 'btn button-glass', () => {
+        history.push(route);
+        navigate(pages.playlists, true);
+      }), button('Create playlist', 'btn button-accent', () => namePlaylist()));
       content.append(links);
+      localLibrary();
+      content.append(element('h2', 'library-source', 'YouTube Music'));
+      if (connected) content.append(button('Liked songs', 'btn button-glass',
+        () => openCollection({ id: 'VLLM', title: 'Liked songs' })));
     }
     if (!canBrowse() && route.type !== 'home') {
       content.append(status('Connect YouTube Music to view ' + (route.type === 'playlists' ? 'your playlists.' : 'your library.'), {
@@ -292,7 +302,13 @@ function renderSettings() {
   const feedback = element('section', 'empty glass settings-panel');
   feedback.append(element('h2', '', 'Feedback'),
     button('Write feedback', 'btn button-glass', () => showSheet('feedback')));
-  content.append(settings, account, feedback, copyright);
+  const updates = element('section', 'empty glass settings-panel');
+  updates.append(element('h2', '', 'App updates'),
+    button('Check for updates', 'btn button-glass', () => {
+      if (native?.checkForUpdates) native.checkForUpdates();
+      else notify('Open Melodix on Android to check for updates.');
+    }));
+  content.append(settings, account, updates, feedback, copyright);
 }
 
 function clearSuggestions() {
@@ -744,6 +760,22 @@ window.melodixEvent = (event, data) => {
       }
       break;
     }
+    case 'importedPlaylist': {
+      if (data.request !== importRequest || !sheet.open || dialogType !== 'import') return;
+      if (data.tracks?.length) choosePlaylist(data.tracks, route.title);
+      else playlistDialog(route.title).append(status(data.error || 'No playable songs in this playlist.'));
+      break;
+    }
+    case 'songLiked': {
+      if (data.ok) {
+        catalog.delete('VLLM');
+        if (route.id === 'VLLM') requestCatalog();
+      }
+      const result = data.ok ? 'Saved to Liked music.' : 'Couldn’t like this song. Check your connection and account.';
+      if (sheet.open && dialogType === 'like-' + data.id) playlistDialog('Liked music').append(status(result));
+      else notify(result);
+      break;
+    }
     case 'playlistLoading': {
       const previous = loadingPlaylist;
       loadingPlaylist = data;
@@ -825,6 +857,22 @@ byId('now-playing').addEventListener('click', () => {
   if (!fullPlayer.open) fullPlayer.showModal();
 });
 byId('close-full-player').addEventListener('click', () => fullPlayer.close());
+byId('song-menu').addEventListener('click', () => {
+  const item = playback.queue[playback.current];
+  if (!item) return;
+  const body = playlistDialog(item.title);
+  body.append(button('Add to device playlist', 'btn button-glass', () => choosePlaylist(item), 'music-note-list'),
+    button(connected ? 'Like on YouTube Music' : 'Connect to like on YouTube Music', 'btn button-glass', () => {
+      if (!connected) {
+        sheet.close();
+        native.connect();
+        return;
+      }
+      dialogType = 'like-' + item.id;
+      body.replaceChildren(status('Saving to Liked music…', { loading: true }));
+      native.likeSong(item.id);
+    }, 'hand-thumbs-up'));
+});
 byId('full-queue').addEventListener('click', () => showSheet('queue'));
 for (const [id, command] of [['full-play', 'toggle'], ['full-next', 'next'], ['full-shuffle', 'shuffle'], ['full-repeat', 'repeat']]) {
   byId(id).addEventListener('click', () => native?.control(command, 0));
