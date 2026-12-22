@@ -15,7 +15,7 @@ When Melodix offers an update, tap **Update** and confirm in Android. Older vers
 ## Using Melodix
 
 - **Find music.** Tap **Search** to find a song or revisit your last five searches. Open **Explore** to browse recommendations, or connect your YouTube Music account for personalized picks.
-- **Make a playlist.** Open **Library → On this device → Create playlist**. Use the playlist button beside a song to add it, then tap **Play playlist** on the playlist cover.
+- **Make a playlist.** Open **Library → Create playlist**. Use the playlist button beside a song to add it, then tap **Play playlist** on the playlist cover.
 - **Control playback.** Tap the mini-player to see the queue and playback controls. You can change autoplay in **Settings**.
 - **Send feedback.** Open **Settings → Feedback → Write feedback**, enter your message, and tap **Send**.
 
