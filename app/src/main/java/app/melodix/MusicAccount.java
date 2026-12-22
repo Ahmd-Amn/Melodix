@@ -33,6 +33,7 @@ import org.json.JSONObject;
 
 final class MusicAccount {
     static final String ORIGIN = "https://music.youtube.com";
+    static final String EXPLORE = "FEmusic_explore";
     static final String HOME = "FEmusic_home";
     static final String LIBRARY = "FEmusic_library_landing";
     static final String PLAYLISTS = "FEmusic_liked_playlists";
@@ -58,7 +59,7 @@ final class MusicAccount {
     }
 
     CatalogPage browse(String browseId, String continuation) throws IOException {
-        boolean sessionRequired = !isCollection(browseId) || "VLLM".equals(browseId);
+        boolean sessionRequired = (!isCollection(browseId) && !EXPLORE.equals(browseId) && !HOME.equals(browseId)) || "VLLM".equals(browseId);
         try {
             var response = request("browse", new JSONObject()
                     .put("browseId", continuation == null ? browseId : null)

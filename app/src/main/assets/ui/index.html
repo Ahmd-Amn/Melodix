@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="bootstrap-icons.min.css">
   <link rel="stylesheet" href="tailwind.min.css">
   <link rel="stylesheet" href="glass.css">
+  <script defer src="local-library.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -20,6 +21,7 @@
         <span>Melodix</span>
       </button>
       <div class="d-flex align-items-center gap-2">
+      <button type="button" data-page="search" class="icon-button" aria-label="Search"><i class="bi bi-search" aria-hidden="true"></i></button>
       <button class="btn glass account-button d-flex align-items-center gap-2" id="account" type="button">
         <i class="bi bi-person-circle" aria-hidden="true"></i><span id="account-label">Connect</span>
       </button>
@@ -47,7 +49,7 @@
 
       <nav class="navigation glass d-flex justify-content-around" aria-label="Main">
         <button class="nav-button" type="button" data-page="home" aria-current="page"><i class="bi bi-house" aria-hidden="true"></i>Home</button>
-        <button class="nav-button" type="button" data-page="search"><i class="bi bi-search" aria-hidden="true"></i>Search</button>
+        <button class="nav-button" type="button" data-page="explore"><i class="bi bi-compass" aria-hidden="true"></i>Explore</button>
         <button class="nav-button" type="button" data-page="library"><i class="bi bi-collection" aria-hidden="true"></i>Library</button>
         <button class="nav-button" type="button" data-page="settings"><i class="bi bi-gear" aria-hidden="true"></i>Settings</button>
       </nav>

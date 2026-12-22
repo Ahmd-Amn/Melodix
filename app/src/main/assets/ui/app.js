@@ -7,7 +7,8 @@ const sheet = byId('sheet');
 const fullPlayer = byId('full-player');
 const pages = {
   home: { type: 'home', id: 'FEmusic_home', title: 'For you' },
-  search: { type: 'search', title: 'Search' },
+  explore: { type: 'explore', id: 'FEmusic_explore', title: 'Explore' },
+  search: { type: 'search', id: 'FEmusic_home', title: 'Search' },
   library: { type: 'library', id: 'FEmusic_library_landing', title: 'Your library' },
   playlists: { type: 'playlists', origin: 'library', id: 'FEmusic_liked_playlists', title: 'Your playlists' },
   settings: { type: 'settings', title: 'Settings' },
@@ -75,17 +76,41 @@ function artworkUrl(url) {
   return '';
 }
 
-function setArtwork(container, url, fallback) {
+function playerArtworkUrl(source) {
+  const url = new URL(source);
+  if (/\.ytimg\.com$/.test(url.hostname)) {
+    url.pathname = url.pathname.replace(
+      /^(\/vi(?:_webp)?\/[\w-]{11}\/)(?:default|mqdefault|hqdefault|sddefault)(\.(?:jpg|webp))$/,
+      '$1maxresdefault$2');
+  } else {
+    url.pathname = url.pathname.replace(/=(?:w(\d+)-h(\d+)|s(\d+))(?=-|$)/,
+      (size, width, height, side) => {
+        if (side) return Number(side) < 1200 ? '=s1200' : size;
+        const scale = 1200 / Math.min(Number(width), Number(height));
+        return Number.isFinite(scale) && scale > 1
+          ? '=w' + Math.round(width * scale) + '-h' + Math.round(height * scale) : size;
+      });
+  }
+  return url.href;
+}
+
+function setArtwork(container, url, fallback, fullSize = false) {
   container.replaceChildren(icon(fallback));
   const source = artworkUrl(url);
   if (!source) return;
   const picture = element('img');
   picture.alt = '';
-  picture.loading = 'lazy';
+  picture.loading = fullSize ? 'eager' : 'lazy';
   picture.decoding = 'async';
   picture.referrerPolicy = 'no-referrer';
-  picture.addEventListener('error', () => picture.remove(), { once: true });
-  picture.src = source;
+  const preferred = fullSize ? playerArtworkUrl(source) : source;
+  picture.addEventListener('error', () => {
+    if (fullSize && picture.src !== source && picture.src.includes('/maxresdefault.')) {
+      picture.src = picture.src.replace('/maxresdefault.', '/sddefault.');
+    } else if (picture.src !== source) picture.src = source;
+    else picture.remove();
+  });
+  picture.src = preferred;
   container.append(picture);
 }
 
@@ -103,8 +128,14 @@ function playlistCanvas(art, items) {
   return canvas;
 }
 
+function canvasWithPlay(art, items, play) {
+  const frame = element('div', 'playlist-frame');
+  frame.append(playlistCanvas(art, items), play);
+  return frame;
+}
+
 function canBrowse(page = route) {
-  return Boolean(page.id && (connected || (page.type === 'collection' && page.id !== 'VLLM')));
+  return Boolean(page.id && (connected || ['explore', 'search'].includes(page.type) || (page.type === 'collection' && page.id !== 'VLLM')));
 }
 
 function heading(title, description = '') {
@@ -162,6 +193,7 @@ function itemView(item, options = {}) {
   if (options.active) action.setAttribute('aria-current', 'true');
   row.append(action);
   if (item.type !== 'collection' && !options.choose) {
+    row.append(iconButton('Save ' + item.title + ' to playlist', 'music-note-list', () => choosePlaylist(item), card ? 'save-card' : 'compact'));
     row.append(iconButton('Add ' + item.title + ' to queue', 'plus-lg', () => playItem(item, true), card ? 'add-card' : 'compact'));
   }
   return row;
@@ -194,6 +226,8 @@ function render(resetScroll = false) {
   updateNavigation();
   if (route.type === 'search') {
     renderSearch();
+  } else if (route.type === 'local') {
+    renderLocal();
   } else if (route.type === 'settings') {
     renderSettings();
   } else {
@@ -201,17 +235,17 @@ function render(resetScroll = false) {
     else {
       if (route.type === 'collection') {
         const data = catalog.get(route.id);
-        content.append(playlistCanvas(data?.cover || route.art,
-          data?.sections.flatMap(section => section.items) ?? []));
+        const tracks = data?.sections.flatMap(section => section.items) ?? [];
+        if (route.id.startsWith('VL')) {
+          const play = button(loadingPlaylist === route.id ? 'Loading…' : 'Play playlist', 'btn button-accent',
+            () => native?.playPlaylist(route.id), 'play-fill');
+          play.disabled = loadingPlaylist === route.id;
+          content.append(canvasWithPlay(data?.cover || route.art, tracks, play));
+        } else content.append(playlistCanvas(data?.cover || route.art, tracks));
       }
       content.append(heading(route.title));
-      if (route.type === 'collection' && route.id.startsWith('VL')) {
-        const play = button(loadingPlaylist === route.id ? 'Loading playlist…' : 'Play playlist',
-          'btn button-accent playlist-play', () => native?.playPlaylist(route.id), 'play-fill');
-        play.disabled = loadingPlaylist === route.id;
-        content.append(play);
-      }
     }
+    if (route.type === 'library') localLibrary();
     if (route.type === 'library' && connected) {
       const links = element('div', 'library-links');
       links.append(button('Liked songs', 'btn button-glass', () => openCollection({ id: 'VLLM', title: 'Liked songs' })),
@@ -289,6 +323,10 @@ function renderSearch() {
   field.id = 'search-query';
   field.addEventListener('input', () => {
     search.query = field.value;
+    if (!field.value.trim()) {
+      search = { query: '', request: 0, loading: false, items: [] };
+      renderSearchResults();
+    }
     requestSuggestions(field.value.trim());
   });
   form.addEventListener('submit', event => {
@@ -310,6 +348,29 @@ function renderSearchResults() {
   const results = byId('search-results');
   if (!results) return;
   results.replaceChildren();
+  if (!search.submitted) {
+    const recent = storedList('recent-searches');
+    if (recent.length) results.append(element('h2', '', 'Recent searches'));
+    for (const term of recent) results.append(button(term, 'recent-search', () => beginSearch(term), 'clock-history'));
+    const data = catalog.get(route.id);
+    const groups = { Songs: [], Albums: [], Playlists: [], Artists: [], Other: [] };
+    const seen = new Set();
+    for (const section of data?.sections ?? []) {
+      for (const item of section.items) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        const group = item.type === 'track' ? 'Songs' : item.id.startsWith('MPREb_') ? 'Albums'
+          : item.id.startsWith('VL') ? 'Playlists' : item.id.startsWith('UC') ? 'Artists' : 'Other';
+        groups[group].push(item);
+      }
+    }
+    for (const [title, items] of Object.entries(groups)) {
+      if (items.length) displayItems(results, items, { title, cards: true });
+    }
+    if (data?.loading) results.append(status('Loading recommendations…', { loading: true }));
+    if (data?.error) results.append(status(data.error, { label: 'Retry', action: () => requestCatalog() }));
+    return;
+  }
   if (search.loading) results.append(status('Searching YouTube Music…', { loading: true }));
   if (search.error) results.append(status(search.error, { label: 'Retry', action: () => beginSearch(search.submitted, true) }));
   if (search.items.length) displayItems(results, search.items, { title: 'Results' });
@@ -319,6 +380,8 @@ function renderSearchResults() {
 function beginSearch(term, keepResults = false) {
   clearSuggestions();
   finishRefresh(search.request);
+  rememberQuery(term);
+  byId('search-query').value = term;
   search = { query: keepResults ? search.query : term, submitted: term, request: ++sequence, loading: true,
     items: keepResults ? search.items : [] };
   renderSearchResults();
@@ -340,7 +403,7 @@ function renderCatalog() {
   }
   for (const section of sections) {
     if (section.items.length === 0) continue;
-    displayItems(content, section.items, { title: section.title, cards: route.type === 'home' });
+    displayItems(content, section.items, { title: section.title, cards: ['home', 'explore'].includes(route.type) });
   }
   if (data?.continuation && !data.error) {
     const sentinel = element('div', 'page-sentinel');
@@ -483,7 +546,7 @@ function renderPlayback() {
   const artwork = item?.art ?? '';
   if (lastArtwork !== artwork) {
     setArtwork(byId('player-art'), artwork, 'music-note-beamed');
-    setArtwork(byId('full-art'), artwork, 'music-note-beamed');
+    setArtwork(byId('full-art'), artwork, 'music-note-beamed', true);
     lastArtwork = artwork;
   }
   const title = item?.title || 'Nothing playing';
@@ -660,7 +723,10 @@ window.melodixEvent = (event, data) => {
         state.cover = data.page.cover || (cursor ? state.cover : '');
         state.continuation = state.cursors.has(data.page.continuation) ? '' : data.page.continuation;
       }
-      if (route.id === id) render();
+      if (route.id === id) {
+        if (route.type === 'search') renderSearchResults();
+        else render();
+      }
       break;
     }
     case 'playback':
@@ -680,7 +746,13 @@ window.melodixEvent = (event, data) => {
 window.melodixBack = back;
 byId('brand').addEventListener('click', () => navigate(pages.home));
 for (const control of document.querySelectorAll('[data-page]')) {
-  control.addEventListener('click', () => navigate(pages[control.dataset.page]));
+  control.addEventListener('click', () => {
+    if (control.dataset.page === 'search') {
+      clearSuggestions();
+      search = { query: '', request: 0, loading: false, items: [] };
+    }
+    navigate(pages[control.dataset.page]);
+  });
 }
 byId('account').addEventListener('click', () => connected ? showSheet('account') : native?.connect());
 byId('now-playing').addEventListener('click', () => {

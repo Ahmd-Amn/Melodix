@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
@@ -190,14 +190,18 @@ public final class PlaybackService extends MediaSessionService {
         if (recommendations.isEmpty()) return;
         var queued = new HashSet<String>();
         for (int i = 0; i < player.getMediaItemCount(); i++) queued.add(player.getMediaItemAt(i).mediaId);
-        MediaItem next = nextRecommendation(recommendations, queued, current.mediaId);
+        var next = new ArrayList<MediaItem>();
+        for (var item : recommendations) {
+            if (queued.add(item.mediaId)) next.add(item);
+            if (next.size() == 5) break;
+        }
         recommendations = Collections.emptyList();
-        if (next == null) return;
+        if (next.isEmpty()) return;
 
         boolean ended = player.getPlaybackState() == Player.STATE_ENDED;
         int index = player.getMediaItemCount();
-        int[] shuffleOrder = player.getShuffleModeEnabled() ? shuffleOrderWithTail(index) : null;
-        player.addMediaItem(next);
+        int[] shuffleOrder = player.getShuffleModeEnabled() ? shuffleOrderWithTail(index, next.size()) : null;
+        player.addMediaItems(next);
         if (shuffleOrder != null) {
             player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(shuffleOrder, SystemClock.elapsedRealtime()));
         }
@@ -207,26 +211,16 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
-    private int[] shuffleOrderWithTail(int nextIndex) {
+    private int[] shuffleOrderWithTail(int nextIndex, int count) {
         var timeline = player.getCurrentTimeline();
-        var order = new int[nextIndex + 1];
+        var order = new int[nextIndex + count];
         int index = timeline.getFirstWindowIndex(true);
         for (int i = 0; i < nextIndex; i++) {
             order[i] = index;
             index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, true);
         }
-        order[nextIndex] = nextIndex;
+        for (int i = nextIndex; i < order.length; i++) order[i] = i;
         return order;
-    }
-
-    static MediaItem nextRecommendation(List<MediaItem> recommendations, Set<String> queued, String currentId) {
-        MediaItem replay = null;
-        for (var item : recommendations) {
-            if (currentId.equals(item.mediaId)) continue;
-            if (!queued.contains(item.mediaId)) return item;
-            if (replay == null) replay = item;
-        }
-        return replay;
     }
 
     private void clearRadio() {

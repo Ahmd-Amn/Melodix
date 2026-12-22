@@ -44,11 +44,12 @@ public final class MainActivity extends Activity {
     private static final String UI_URL = "https://" + UI_HOST + "/index.html";
     private static final int ACCOUNT_REQUEST = 1;
     private static final Set<String> ASSETS = new java.util.HashSet<>(java.util.Arrays.asList(
-            "index.html", "app.js", "glass.css", "bootstrap.min.css", "tailwind.min.css",
+            "index.html", "app.js", "local-library.js", "glass.css", "bootstrap.min.css", "tailwind.min.css",
             "bootstrap-icons.min.css", "fonts/bootstrap-icons.woff2", "fonts/bootstrap-icons.woff"));
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private final MusicAccount account = new MusicAccount();
+    private AppUpdates updates;
     private WebView web;
     private boolean ready;
     private boolean sessionRefused;
@@ -81,10 +82,12 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        updates = new AppUpdates(this, workers);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(8, 19, 15));
         var settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -119,6 +122,18 @@ public final class MainActivity extends Activity {
         });
         setContentView(root);
         web.loadUrl(UI_URL);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updates.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        updates.pause();
+        super.onPause();
     }
 
     private WebResourceResponse localAsset(String asset) {
@@ -486,6 +501,28 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void playLocal(String encoded) {
+            try {
+                var entries = new JSONArray(encoded);
+                var tracks = new java.util.ArrayList<MediaItem>();
+                for (int i = 0; i < entries.length(); i++) {
+                    var track = MusicAccount.mediaItem(entries.optJSONObject(i));
+                    if (track != null) tracks.add(track);
+                }
+                if (tracks.isEmpty()) return;
+                main.post(() -> {
+                    if (controller == null || changingAccount) {
+                        send("notice", "Player is connecting. Try again in a moment.");
+                        return;
+                    }
+                    cancelPlaylist();
+                    loadedPlaylist = tracks;
+                    startLoadedPlaylist();
+                });
+            } catch (JSONException ignored) {}
+        }
+
+        @JavascriptInterface
         public void playPlaylist(String id) {
             if (MusicAccount.isPlaylist(id)) main.post(() -> MainActivity.this.playPlaylist(id));
         }
@@ -501,7 +538,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void browse(int request, String id, String cursor) {
-            if (MusicAccount.HOME.equals(id) || MusicAccount.LIBRARY.equals(id)
+            if (MusicAccount.EXPLORE.equals(id) || MusicAccount.HOME.equals(id) || MusicAccount.LIBRARY.equals(id)
                     || MusicAccount.PLAYLISTS.equals(id) || MusicAccount.isCollection(id)) {
                 if (cursor != null && cursor.length() > 8192) return;
                 String continuation = cursor == null || cursor.isEmpty() ? null : cursor;
