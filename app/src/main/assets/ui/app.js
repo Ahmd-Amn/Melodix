@@ -28,6 +28,9 @@ let suggestionRequest = 0;
 let timeline = { position: 0, duration: 0, seekable: false };
 let dragging = false;
 let dialogType = null;
+let feedbackDraft = '';
+let feedbackPending = false;
+let feedbackStatus = '';
 let noticeTimer;
 let lastArtwork = '';
 let pullStart = null;
@@ -285,7 +288,11 @@ function renderSettings() {
   account.append(element('h2', '', 'YouTube Music'),
     button(connected ? 'Manage connected account' : 'Connect YouTube Music',
       'btn button-glass', () => connected ? showSheet('account') : native?.connect()));
-  content.append(settings, account);
+  const copyright = element('small', 'text-center', '© 2026 Melodix contributors');
+  const feedback = element('section', 'empty glass settings-panel');
+  feedback.append(element('h2', '', 'Feedback'),
+    button('Write feedback', 'btn button-glass', () => showSheet('feedback')));
+  content.append(settings, account, feedback, copyright);
 }
 
 function clearSuggestions() {
@@ -503,6 +510,41 @@ function renderSheet() {
   const focusedControl = document.activeElement?.id;
   const body = byId('sheet-content');
   body.replaceChildren();
+  if (dialogType === 'feedback') {
+    byId('sheet-title').textContent = 'Feedback';
+    const form = element('form');
+    const label = element('label', '', 'Your message');
+    label.htmlFor = 'feedback-message';
+    const message = element('textarea', 'form-control');
+    message.id = label.htmlFor;
+    message.rows = 5;
+    message.maxLength = 4000;
+    message.required = true;
+    message.value = feedbackDraft;
+    message.readOnly = feedbackPending;
+    const available = native?.feedbackAvailable?.();
+    const status = element('p', 'sheet-copy', available ? feedbackStatus : 'Sending is unavailable in this build.');
+    status.setAttribute('role', 'status');
+    const submit = element('button', 'btn button-glass', feedbackPending ? 'Sending…' : 'Send feedback');
+    submit.type = 'submit';
+    submit.disabled = !available || feedbackPending || !feedbackDraft.trim();
+    message.addEventListener('input', () => {
+      feedbackDraft = message.value;
+      submit.disabled = !available || !feedbackDraft.trim();
+      if (available) feedbackStatus = status.textContent = '';
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (submit.disabled || feedbackPending) return;
+      feedbackPending = true;
+      message.readOnly = submit.disabled = true;
+      submit.textContent = 'Sending…';
+      native.submitFeedback(feedbackDraft);
+    });
+    form.append(label, message, status, submit);
+    body.append(form);
+    return;
+  }
   if (dialogType === 'account') {
     byId('sheet-title').textContent = 'YouTube Music';
     body.append(button('Disconnect account', 'btn button-glass', () => {
@@ -656,6 +698,13 @@ content.addEventListener('touchcancel', () => {
 }, { passive: true });
 
 window.melodixEvent = (event, data) => {
+  if (event === 'feedback') {
+    feedbackPending = false;
+    feedbackStatus = data ? 'Feedback sent. Thank you!' : 'Couldn’t send feedback. Please try again.';
+    if (data) feedbackDraft = '';
+    if (sheet.open && dialogType === 'feedback') renderSheet();
+    return;
+  }
   switch (event) {
     case 'account': {
       if (data.revision === accountRevision) return;

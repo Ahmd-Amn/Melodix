@@ -17,6 +17,11 @@ android {
     }
 
     defaultConfig {
+        def feedbackId = providers.gradleProperty('melodixFeedbackFormId').getOrElse('')
+        if (feedbackId && !(feedbackId ==~ /[a-zA-Z0-9]+/)) {
+            throw new GradleException('Invalid Formspree form ID')
+        }
+        resValue 'string', 'feedback_form_id', feedbackId
         applicationId 'app.melodix'
         minSdk 26
         targetSdk 36

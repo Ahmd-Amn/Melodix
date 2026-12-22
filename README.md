@@ -24,6 +24,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 After changing Tailwind classes, run `npm --prefix ui ci` and `npm --prefix ui run build`. For the optional Rust catalog build, see [catalog-ids](rust/catalog-ids/README.md).
 
+## Feedback email
+
+Create a Formspree form linked to your verified inbox. Set `melodixFeedbackFormId` in your user Gradle properties to the public ID from its form URL, then rebuild. The recipient address stays in Formspree.
+
 ## Publish an update
 
 Increase both `versionCode` and `versionName`. Sign with the existing app key, then attach **Melodix.apk** to a stable GitHub Release tagged with the version (for example, **v0.3.0**). Users on older builds without the updater must install the first update manually.

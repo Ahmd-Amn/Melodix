@@ -49,6 +49,8 @@ public final class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private final MusicAccount account = new MusicAccount();
+    private final okhttp3.OkHttpClient feedbackClient = new okhttp3.OkHttpClient.Builder()
+            .followRedirects(false).retryOnConnectionFailure(false).build();
     private AppUpdates updates;
     private WebView web;
     private boolean ready;
@@ -449,6 +451,34 @@ public final class MainActivity extends Activity {
                 ready = true;
                 publishAccount(false);
                 publishPlayback();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean feedbackAvailable() {
+            return !getString(R.string.feedback_form_id).isEmpty();
+        }
+
+        @JavascriptInterface
+        public void submitFeedback(String message) {
+            if (!feedbackAvailable() || message == null || message.trim().isEmpty() || message.length() > 4000) {
+                main.post(() -> send("feedback", false));
+                return;
+            }
+            workers.execute(() -> {
+                var request = new okhttp3.Request.Builder()
+                        .url("https://formspree.io/f/" + getString(R.string.feedback_form_id))
+                        .header("Accept", "application/json")
+                        .post(new okhttp3.FormBody.Builder().add("message", message.trim()).build())
+                        .build();
+                boolean accepted = false;
+                try (var response = feedbackClient.newCall(request).execute()) {
+                    accepted = response.isSuccessful();
+                } catch (IOException ignored) {
+                    // The form retains the message for retry.
+                }
+                final boolean result = accepted;
+                main.post(() -> send("feedback", result));
             });
         }
 
