@@ -357,6 +357,26 @@ button:disabled { opacity: .48; }
 .sheet::backdrop { background: #071a10cc; }
 .sheet-top h2 { font-size: 1.3rem; margin: 0; font-weight: 750; }
 .sheet-copy { margin: 8px 0 15px; color: var(--muted); }
+.feedback-form { display: grid; gap: 10px; padding-top: 14px; }
+.feedback-form label { font-weight: 600; }
+.feedback-form textarea {
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.feedback-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.feedback-form .sheet-copy { margin: 0; }
+.feedback-form .sheet-copy:empty { display: none; }
+.feedback-form .button-accent {
+  justify-self: end;
+  min-width: 7rem;
+  --bs-btn-disabled-color: var(--accent-ink);
+  --bs-btn-disabled-bg: var(--accent);
+}
 .notice {
   position: absolute;
   left: 50%;

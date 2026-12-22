@@ -49,10 +49,11 @@ function namePlaylist(id, track) {
   field.value = list?.name || '';
   const save = element('button', 'btn button-accent', 'Save');
   form.append(field, save);
-  form.onsubmit = event => {
+  form.onsubmit = async event => {
     event.preventDefault();
     const name = field.value.trim();
     if (!name) return field.focus();
+    if (!list && !await confirmAction('Create playlist “' + name + '”?', 'Create')) return;
     if (list) list.name = name;
     else lists.push({ id: crypto.randomUUID(), name, tracks: track ? [track] : [] });
     saveLists(lists);
@@ -116,7 +117,8 @@ function renderLocal() {
       move.disabled = to < 0 || to >= list.tracks.length;
       row.append(move);
     }
-    row.append(iconButton('Remove ' + track.title, 'x-lg', () => {
+    row.append(iconButton('Remove ' + track.title, 'x-lg', async () => {
+      if (!await confirmAction('Remove “' + track.title + '” from this playlist?', 'Remove')) return;
       list.tracks.splice(index, 1);
       saveLists(lists);
     }));

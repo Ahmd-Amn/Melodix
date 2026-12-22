@@ -480,7 +480,23 @@ function openCollection(collection) {
   navigate({ type: 'collection', id: collection.id, title: collection.title, art: collection.art, origin: route.origin ?? route.type }, true);
 }
 
+function confirmAction(question, action) {
+  const dialog = byId('confirmation');
+  if (dialog.open) return Promise.resolve(false);
+  byId('confirmation-title').textContent = question;
+  byId('confirmation-action').textContent = action;
+  dialog.returnValue = 'cancel';
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+    dialog.showModal();
+  });
+}
+
 function back() {
+  if (byId('confirmation').open) {
+    byId('confirmation').close('cancel');
+    return true;
+  }
   if (sheet.open) {
     sheet.close();
     return true;
@@ -512,7 +528,7 @@ function renderSheet() {
   body.replaceChildren();
   if (dialogType === 'feedback') {
     byId('sheet-title').textContent = 'Feedback';
-    const form = element('form');
+    const form = element('form', 'feedback-form');
     const label = element('label', '', 'Your message');
     label.htmlFor = 'feedback-message';
     const message = element('textarea', 'form-control');
@@ -522,23 +538,26 @@ function renderSheet() {
     message.required = true;
     message.value = feedbackDraft;
     message.readOnly = feedbackPending;
-    const available = native?.feedbackAvailable?.();
-    const status = element('p', 'sheet-copy', available ? feedbackStatus : 'Sending is unavailable in this build.');
+    const status = element('p', 'sheet-copy', feedbackStatus);
     status.setAttribute('role', 'status');
-    const submit = element('button', 'btn button-glass', feedbackPending ? 'Sending…' : 'Send feedback');
+    const submit = element('button', 'btn button-accent', 'Send');
     submit.type = 'submit';
-    submit.disabled = !available || feedbackPending || !feedbackDraft.trim();
+    submit.disabled = feedbackPending || !feedbackDraft.trim();
     message.addEventListener('input', () => {
       feedbackDraft = message.value;
-      submit.disabled = !available || !feedbackDraft.trim();
-      if (available) feedbackStatus = status.textContent = '';
+      submit.disabled = !feedbackDraft.trim();
+      feedbackStatus = status.textContent = '';
     });
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (submit.disabled || feedbackPending) return;
+      if (typeof native?.submitFeedback !== 'function') {
+        feedbackStatus = status.textContent = 'Open the Melodix app to send your message.';
+        return;
+      }
       feedbackPending = true;
       message.readOnly = submit.disabled = true;
-      submit.textContent = 'Sending…';
+      feedbackStatus = status.textContent = 'Sending…';
       native.submitFeedback(feedbackDraft);
     });
     form.append(label, message, status, submit);
