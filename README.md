@@ -8,10 +8,10 @@ Download [Melodix.apk](Melodix.apk) and open it on your phone. On updater-enable
 
 ## Use
 
-- **Search** in the top bar to find music or revisit your last five searches.
-- **Explore** to browse music. Connect your account for personalized recommendations.
-- **Library → On this device** to create and edit local playlists. Use a song’s playlist button to save it, then tap **Play playlist** on the cover.
-- Tap the mini-player for playback controls and the queue. Manage autoplay in **Settings**.
+1. **Search** in the top bar to find music or revisit your last five searches.
+2. **Explore** to browse music. Connect your account for personalized recommendations.
+3. **Library → On this device** to create and edit local playlists. Use a song’s playlist button to save it, then tap **Play playlist** on the cover.
+4. Tap the mini-player for playback controls and the queue. Manage autoplay in **Settings**.
 
 ## Build
 

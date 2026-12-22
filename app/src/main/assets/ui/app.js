@@ -279,8 +279,8 @@ function renderSettings() {
   autoplay.type = 'checkbox';
   autoplay.checked = playback.autoplay;
   autoplay.addEventListener('change', () => native?.autoplay(autoplay.checked));
-  label.append(autoplay, document.createTextNode('Autoplay similar songs'));
-  settings.append(label, element('p', '', 'Continue with YouTube Music recommendations when the queue ends.'));
+  label.append(autoplay, document.createTextNode('Play similar songs when the queue ends'));
+  settings.append(label);
   const account = element('section', 'empty glass settings-panel');
   account.append(element('h2', '', 'YouTube Music'),
     button(connected ? 'Manage connected account' : 'Connect YouTube Music',
@@ -513,7 +513,7 @@ function renderSheet() {
   }
   byId('sheet-title').textContent = 'Queue';
   if (!playback.queue.length) {
-    body.append(element('p', 'sheet-copy', 'Add a song and it will appear here.'));
+    body.append(element('p', 'sheet-copy', 'Queue is empty.'));
     return;
   }
   const controls = element('div', 'library-links queue-controls');
