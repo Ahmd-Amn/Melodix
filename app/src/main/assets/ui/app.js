@@ -147,14 +147,13 @@ function heading(title, description = '') {
 
 function hero() {
   if (connected) {
-    const header = heading('For you', 'Recommendations from YouTube Music.');
+    const header = heading('For you');
     header.classList.add('home-heading');
     return header;
   }
   const section = element('section', 'hero glass');
   const copy = element('div', 'hero-copy');
-  copy.append(element('h1', '', 'Your music, in one place.'));
-  copy.append(element('p', '', 'Connect YouTube Music to bring in your recommendations, library, and playlists.'));
+  copy.append(element('h1', '', 'Home'));
   copy.append(button('Connect YouTube Music', 'btn button-accent', () => native?.connect()));
   section.append(copy);
   return section;
@@ -306,7 +305,7 @@ function requestSuggestions(term) {
 }
 
 function renderSearch() {
-  content.append(heading('Search', 'Find songs, artists, and playlists on YouTube Music.'));
+  content.append(heading('Search'));
   const form = element('form', 'search-form glass');
   const field = element('input', 'search-field form-control');
   field.type = 'search';
@@ -506,7 +505,6 @@ function renderSheet() {
   body.replaceChildren();
   if (dialogType === 'account') {
     byId('sheet-title').textContent = 'YouTube Music';
-    body.append(element('p', 'sheet-copy', 'Your recommendations, library, and playlists use your connected account.'));
     body.append(button('Disconnect account', 'btn button-glass', () => {
       sheet.close();
       native?.disconnect();
