@@ -1,37 +1,43 @@
 # Melodix
 
-An Android music player for YouTube Music. Requires Android 8 or later.
+Melodix is a music player for YouTube Music on Android 8.0 and later. Search for songs, discover recommendations, and keep playlists on your device.
 
-## Install
+**[Download Melodix for Android (.apk)](https://github.com/Ahmd-Amn/Melodix/raw/refs/heads/main/Melodix.apk)**
 
-Download [Melodix.apk](Melodix.apk) and open it on your phone. On updater-enabled versions, tap **Update** when a new release is offered, then confirm in Android.
+## Install on your phone
 
-## Use
+1. Tap the download link above, then open **Melodix.apk** from your downloads.
+2. If Android asks for permission, allow the browser or file manager you used to install this app.
+3. Tap **Install**, then **Open**.
 
-1. **Search** in the top bar to find music or revisit your last five searches.
-2. **Explore** to browse music. Connect your account for personalized recommendations.
-3. **Library → On this device** to create and edit local playlists. Use a song’s playlist button to save it, then tap **Play playlist** on the cover.
-4. Tap the mini-player for playback controls and the queue. Manage autoplay in **Settings**.
+When Melodix offers an update, tap **Update** and confirm in Android. Older versions without the updater can use the same download link.
 
-## Build
+## Using Melodix
 
-Use JDK 17, Android SDK platform 36, and Build-Tools 35.0.0.
+- **Find music.** Tap **Search** to find a song or revisit your last five searches. Open **Explore** to browse recommendations, or connect your YouTube Music account for personalized picks.
+- **Make a playlist.** Open **Library → On this device → Create playlist**. Use the playlist button beside a song to add it, then tap **Play playlist** on the playlist cover.
+- **Control playback.** Tap the mini-player to see the queue and playback controls. You can change autoplay in **Settings**.
+- **Send feedback.** Open **Settings → Feedback → Write feedback**, enter your message, and tap **Send**.
+
+## Build from source
+
+Use JDK 17, Android SDK platform 36, and Build-Tools 35.0.0. From the repository root, build the debug APK and install it on a connected Android device:
 
 ```sh
 bash gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-After changing Tailwind classes, run `npm --prefix ui ci` and `npm --prefix ui run build`. For the optional Rust catalog build, see [catalog-ids](rust/catalog-ids/README.md).
+After changing Tailwind classes, run `npm --prefix ui ci` and `npm --prefix ui run build`. For the optional Rust catalog build, see the [catalog build guide](rust/catalog-ids/README.md).
 
-## Feedback email
+### Configure feedback for a fork
 
-Create a Formspree form linked to your verified inbox. Set `melodixFeedbackFormId` in your user Gradle properties to the public ID from its form URL, then rebuild. The recipient address stays in Formspree.
+Create a Formspree form linked to your verified inbox. Set `melodixFeedbackFormId` in your user Gradle properties to the public ID from the form URL, then rebuild. The recipient address stays in Formspree.
 
-## Publish an update
+### Publish an update
 
-Increase both `versionCode` and `versionName`. Sign with the existing app key, then attach **Melodix.apk** to a stable GitHub Release tagged with the version (for example, **v0.3.0**). Users on older builds without the updater must install the first update manually.
+Increase both `versionCode` and `versionName`, sign the APK with the existing app key, and attach it as **Melodix.apk** to a stable GitHub Release tagged with the version (for example, `v0.3.0`). Update the APK on `main` to keep the download link above current.
 
-## License
+## License and credits
 
-[GPL-3.0](LICENSE). Melodix uses Media3, OkHttp, [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), and [bundled interface dependencies](app/src/main/assets/ui/licenses). [Square](https://github.com/Lelonio/Square) informed its catalog and playback architecture.
+Melodix is licensed under [GPL-3.0](LICENSE). It uses Media3, OkHttp, [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), and [bundled interface dependencies](app/src/main/assets/ui/licenses). [Square](https://github.com/Lelonio/Square) informed its catalog and playback architecture.
