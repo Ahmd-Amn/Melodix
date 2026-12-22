@@ -288,7 +288,7 @@ function renderSettings() {
   account.append(element('h2', '', 'YouTube Music'),
     button(connected ? 'Manage connected account' : 'Connect YouTube Music',
       'btn button-glass', () => connected ? showSheet('account') : native?.connect()));
-  const copyright = element('small', 'text-center', '© 2026 Melodix contributors');
+  const copyright = element('small', 'text-center', '© AhmdAmn 2026');
   const feedback = element('section', 'empty glass settings-panel');
   feedback.append(element('h2', '', 'Feedback'),
     button('Write feedback', 'btn button-glass', () => showSheet('feedback')));
