@@ -106,7 +106,7 @@ function renderLocal() {
   const lists = storedList('device-playlists');
   const list = lists.find(entry => entry.id === route.key);
   if (!list) return navigate(pages.library, true);
-  const play = button('Play playlist', 'btn button-accent', () => native?.playLocal(JSON.stringify(list.tracks)), 'play-fill');
+  const play = iconButton('Play playlist', 'play-fill', () => native?.playLocal(JSON.stringify(list.tracks)), 'play-button');
   play.disabled = !list.tracks.length;
   content.append(canvasWithPlay('', list.tracks, play), heading(list.name),
     button('Rename', 'btn button-glass', () => namePlaylist(list.id)),

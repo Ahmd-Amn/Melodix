@@ -477,7 +477,8 @@ button:disabled { opacity: .48; }
 
 .playlist-frame { position: relative; width: min(220px, 100%); margin-inline: auto; }
 .playlist-frame > button { position: absolute; bottom: 10px; right: 10px; }
-.playlist-frame > button i, .recent-search i { margin-inline-end: .5em; }
+.playlist-frame > button:disabled { opacity: .65; }
+.recent-search i { margin-inline-end: .5em; }
 .recent-search { padding: 8px 12px; overflow-wrap: anywhere; display: block; width: 100%; min-height: 44px; text-align: start; background: transparent; color: inherit; border: 0; }
 .shelf-card .save-card { position: absolute; inset: 7px auto auto 7px; background: #10261bf2; }
 .full-art img { object-fit: contain; }

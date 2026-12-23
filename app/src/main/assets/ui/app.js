@@ -240,9 +240,14 @@ function render(resetScroll = false) {
         const data = catalog.get(route.id);
         const tracks = data?.sections.flatMap(section => section.items) ?? [];
         if (route.id.startsWith('VL')) {
-          const play = button(loadingPlaylist === route.id ? 'Loading…' : 'Play playlist', 'btn button-accent',
-            () => native?.playPlaylist(route.id), 'play-fill');
+          const play = iconButton(loadingPlaylist === route.id ? 'Loading playlist' : 'Play playlist', 'play-fill',
+            () => native?.playPlaylist(route.id), 'play-button');
           play.disabled = loadingPlaylist === route.id;
+          if (play.disabled) {
+            const spinner = element('span', 'spinner-border spinner-border-sm');
+            spinner.setAttribute('aria-hidden', 'true');
+            play.replaceChildren(spinner);
+          }
           content.append(canvasWithPlay(data?.cover || route.art, tracks, play),
             button('Save to device playlist', 'btn button-glass', () => {
               const body = playlistDialog(route.title);
