@@ -2,7 +2,7 @@
 
 Melodix is a music player for YouTube Music on Android 8.0 and later. Search for songs, discover recommendations, and keep playlists on your device.
 
-**[Download Melodix for Android (.apk)](https://github.com/Ahmd-Amn/Melodix/raw/refs/heads/main/Melodix.apk)**
+**[Download Melodix for Android (.apk)](https://github.com/Ahmd-Amn/Melodix/releases/latest/download/Melodix.apk)**
 
 ## Install on your phone
 
@@ -36,7 +36,7 @@ Create a Formspree form linked to your verified inbox. Set `melodixFeedbackFormI
 
 ### Publish an update
 
-Increase both `versionCode` and `versionName`, sign the APK with the existing app key, and attach it as **Melodix.apk** to a stable GitHub Release tagged with the version (for example, `v0.3.0`). Update the APK on `main` to keep the download link above current.
+Increase both `versionCode` and `versionName`, sign the APK with the existing app key, and attach it as **Melodix.apk** to a stable GitHub Release tagged with the version (for example, `v0.3.0`). Mark the release as latest to keep the download link above current.
 
 ## License and credits
 

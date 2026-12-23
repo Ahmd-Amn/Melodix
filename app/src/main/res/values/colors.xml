@@ -1,0 +1,7 @@
+<resources>
+    <color name="canvas">#0B0C0C</color>
+    <color name="panel">#123321</color>
+    <color name="accent_active">#50C878</color>
+    <color name="text_primary">#E6E9E6</color>
+    <color name="text_secondary">#86B8A4</color>
+</resources>

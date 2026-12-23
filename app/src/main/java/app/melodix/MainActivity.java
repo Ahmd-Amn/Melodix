@@ -3,7 +3,6 @@ package app.melodix;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -86,7 +85,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         updates = new AppUpdates(this, workers);
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(8, 19, 15));
+        web.setBackgroundColor(getColor(R.color.canvas));
         var settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -114,7 +113,7 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Bridge(), "Melodix");
         var root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(8, 19, 15));
+        root.setBackgroundColor(getColor(R.color.canvas));
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             var edges = insets.getInsets(WindowInsetsCompat.Type.systemBars()

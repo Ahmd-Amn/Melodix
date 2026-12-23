@@ -1,10 +1,10 @@
 <resources>
     <style name="Theme.Melodix" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#08130f</item>
-        <item name="android:colorAccent">#70f2a2</item>
-        <item name="android:statusBarColor">#08130f</item>
-        <item name="android:navigationBarColor">#08130f</item>
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:colorAccent">@color/accent_active</item>
+        <item name="android:statusBarColor">@color/canvas</item>
+        <item name="android:navigationBarColor">@color/canvas</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

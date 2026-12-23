@@ -2,7 +2,6 @@ package app.melodix;
 
 import android.app.Activity;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -27,7 +26,6 @@ import androidx.core.view.WindowInsetsCompat;
 public final class AccountActivity extends Activity {
     private static final String SIGN_IN =
             "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com%2F";
-    private static final int ACCENT = 0xff5de591;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::showError;
     private final Runnable checkSession = new Runnable() {
@@ -51,7 +49,7 @@ public final class AccountActivity extends Activity {
         initialSession = MusicAccount.sessionCredential();
         var root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(8, 19, 15));
+        root.setBackgroundColor(getColor(R.color.canvas));
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             var edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
@@ -60,16 +58,16 @@ public final class AccountActivity extends Activity {
         var toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(16), dp(8), dp(8), dp(8));
-        toolbar.setBackgroundColor(0xff222a25);
+        toolbar.setBackgroundColor(getColor(R.color.panel));
         var title = new TextView(this);
         title.setText(R.string.connect_account);
-        title.setTextColor(0xfff4f7f5);
+        title.setTextColor(getColor(R.color.text_primary));
         title.setTextSize(19);
         title.setTypeface(null, Typeface.BOLD);
         toolbar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         var close = new Button(this, null, android.R.attr.borderlessButtonStyle);
         close.setText(R.string.close);
-        close.setTextColor(ACCENT);
+        close.setTextColor(getColor(R.color.accent_active));
         close.setMinHeight(dp(48));
         close.setOnClickListener(view -> finish());
         toolbar.addView(close);
@@ -79,13 +77,13 @@ public final class AccountActivity extends Activity {
         feedback.setGravity(Gravity.CENTER_VERTICAL);
         feedback.setPadding(dp(16), 0, dp(8), 0);
         status = new TextView(this);
-        status.setTextColor(0xffc6d2ca);
+        status.setTextColor(getColor(R.color.text_secondary));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(0, dp(10), 0, dp(10));
         feedback.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         retry = new Button(this, null, android.R.attr.borderlessButtonStyle);
         retry.setText(R.string.retry_connection);
-        retry.setTextColor(ACCENT);
+        retry.setTextColor(getColor(R.color.accent_active));
         retry.setMinHeight(dp(48));
         retry.setOnClickListener(view -> loadSignIn());
         feedback.addView(retry);
@@ -93,7 +91,7 @@ public final class AccountActivity extends Activity {
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
-        progress.setIndeterminateTintList(ColorStateList.valueOf(ACCENT));
+        progress.setIndeterminateTintList(ColorStateList.valueOf(getColor(R.color.accent_active)));
         progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
 
