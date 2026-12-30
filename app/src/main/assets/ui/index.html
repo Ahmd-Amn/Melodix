@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="tailwind.min.css">
   <link rel="stylesheet" href="glass.css">
   <script defer src="local-library.js"></script>
+  <script defer src="listening.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -61,6 +62,7 @@
         <header class="full-player-header">
           <button type="button" class="icon-button" id="close-full-player" aria-label="Minimize player"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
           <h2 id="full-player-heading">Now playing</h2>
+          <button type="button" class="icon-button" id="sleep" aria-label="Sleep timer"><i class="bi bi-moon" aria-hidden="true"></i></button>
           <button type="button" class="icon-button" id="full-queue" aria-label="Open queue"><i class="bi bi-music-note-list" aria-hidden="true"></i></button>
         </header>
         <div class="full-art-frame"><span id="full-art" class="art full-art"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span></div>

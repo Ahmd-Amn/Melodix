@@ -45,6 +45,8 @@ public final class PlaybackService extends MediaSessionService {
     private static final int STREAM_CACHE_SIZE = 16;
     private final Map<String, ResolvedStream> streams = new LinkedHashMap<>();
     private ExoPlayer player;
+    private PlaybackFocus focus;
+    static ListeningSession listening; // Same-process UI and service, main thread only.
     private MediaSession session;
     private final MusicAccount music = new MusicAccount();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -55,7 +57,12 @@ public final class PlaybackService extends MediaSessionService {
     private int retryAttempts;
     private MediaItem retryItem;
     private final Runnable retryLoad = this::retryCurrentSong;
-    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (prefs, key) -> updateAutoplay();
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (prefs, key) -> {
+        if (AUTOPLAY.equals(key)) {
+            listening.suppressRadio = false;
+            updateAutoplay();
+        }
+    };
     private SharedPreferences preferences;
     private Future<?> radioRequest;
     private MediaItem radioSeed;
@@ -88,11 +95,13 @@ public final class PlaybackService extends MediaSessionService {
         player = new ExoPlayer.Builder(this)
                 .setLoadControl(loadControl)
                 .setMediaSourceFactory(sourceFactory)
-                .setAudioAttributes(audio, true)
+                .setAudioAttributes(audio, false)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
         preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE);
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener);
+        focus = new PlaybackFocus(getSystemService(android.media.AudioManager.class), player);
+        listening = new ListeningSession(player, preferences, main);
         player.addListener(new Player.Listener() {
             @Override
             public void onEvents(Player ignored, Player.Events events) {
@@ -164,7 +173,7 @@ public final class PlaybackService extends MediaSessionService {
 
     private void updateAutoplay() {
         MediaItem current = player.getCurrentMediaItem();
-        if (current == null || !preferences.getBoolean(AUTOPLAY, true) || player.hasNextMediaItem()
+        if (current == null || listening.suppressRadio || !preferences.getBoolean(AUTOPLAY, true) || player.hasNextMediaItem()
                 || player.getRepeatMode() != Player.REPEAT_MODE_OFF || player.getPlayerError() != null) {
             clearRadio();
             return;
@@ -265,6 +274,8 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        focus.close();
+        listening.close();
         preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         clearRadio();
         radioWorker.shutdownNow();
@@ -275,6 +286,7 @@ public final class PlaybackService extends MediaSessionService {
             player.release();
             session = null;
         }
+        listening = null;
         super.onDestroy();
     }
 }

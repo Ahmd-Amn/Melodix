@@ -21,6 +21,7 @@ function rememberQuery(term) {
 }
 
 function playlistDialog(title) {
+  byId('save-queue')?.remove();
   dialogType = 'local';
   byId('sheet-title').textContent = title;
   const body = byId('sheet-content');
@@ -108,7 +109,7 @@ function renderLocal() {
   if (!list) return navigate(pages.library, true);
   const play = iconButton('Play playlist', 'play-fill', () => native?.playLocal(JSON.stringify(list.tracks)), 'play-button');
   play.disabled = !list.tracks.length;
-  content.append(canvasWithPlay('', list.tracks, play), heading(list.name),
+  content.append(canvasWithPlay('', list.tracks, play), heading(list.name), playlistControls(),
     button('Rename', 'btn button-glass', () => namePlaylist(list.id)),
     button('Delete', 'btn button-glass', () => {
       const body = playlistDialog('Delete ' + list.name + '?');

@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
     private static final String UI_URL = "https://" + UI_HOST + "/index.html";
     private static final int ACCOUNT_REQUEST = 1;
     private static final Set<String> ASSETS = new java.util.HashSet<>(java.util.Arrays.asList(
-            "index.html", "app.js", "local-library.js", "glass.css", "bootstrap.min.css", "tailwind.min.css",
+            "index.html", "app.js", "local-library.js", "listening.js", "glass.css", "bootstrap.min.css", "tailwind.min.css",
             "bootstrap-icons.min.css", "fonts/bootstrap-icons.woff2", "fonts/bootstrap-icons.woff"));
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
@@ -53,6 +53,10 @@ public final class MainActivity extends Activity {
     private AppUpdates updates;
     private WebView web;
     private boolean ready;
+    private String backup;
+    private String recent;
+    private static final int EXPORT = 2, IMPORT = 3;
+    private static final int BACKUP_LIMIT = 8 * 1024 * 1024;
     private boolean sessionRefused;
     private boolean changingAccount;
     private int accountRevision;
@@ -76,6 +80,16 @@ public final class MainActivity extends Activity {
         @Override
         public void run() {
             send("position", position());
+            if (ready) {
+                var prefs = getSharedPreferences(PlaybackService.PREFERENCES, MODE_PRIVATE);
+                var value = prefs.getString("recent", "[]");
+                if (!value.equals(recent)) {
+                    recent = value;
+                    send("recent", value);
+                }
+                var session = PlaybackService.listening;
+                send("timer", session == null ? 0L : session.remaining());
+            }
             main.postDelayed(this, 500);
         }
     };
@@ -225,6 +239,38 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == EXPORT || requestCode == IMPORT) {
+            String payload = backup;
+            backup = null;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            Uri uri = data.getData();
+            if (!"content".equals(uri.getScheme())) return;
+            workers.execute(() -> {
+                try {
+                    if (requestCode == EXPORT) {
+                        try (var out = getContentResolver().openOutputStream(uri, "wt")) {
+                            out.write(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                        main.post(() -> send("notice", "Playlists exported"));
+                    } else {
+                        try (var in = getContentResolver().openInputStream(uri);
+                             var bytes = new java.io.ByteArrayOutputStream()) {
+                            byte[] buffer = new byte[8192];
+                            int n;
+                            while ((n = in.read(buffer)) != -1) {
+                                if (bytes.size() + n > BACKUP_LIMIT) throw new IOException();
+                                bytes.write(buffer, 0, n);
+                            }
+                            String json = bytes.toString("UTF-8");
+                            main.post(() -> send("backup", json));
+                        }
+                    }
+                } catch (IOException | RuntimeException error) {
+                    main.post(() -> send("notice", "Could not open backup. Use a JSON file up to 8 MB."));
+                }
+            });
+            return;
+        }
         if (requestCode == ACCOUNT_REQUEST && resultCode == RESULT_OK) {
             sessionRefused = false;
             accountRevision++;
@@ -323,14 +369,25 @@ public final class MainActivity extends Activity {
     private void publishPlayback() {
         if (!ready) return;
         var queue = new JSONArray();
+        var order = new JSONArray();
         if (controller != null) {
-            for (int i = 0; i < controller.getMediaItemCount(); i++) {
-                MediaItem item = controller.getMediaItemAt(i);
-                queue.put(trackJson(item));
+            var timeline = controller.getCurrentTimeline();
+            for (int i = 0; i < timeline.getWindowCount(); i++) {
+                queue.put(trackJson(controller.getMediaItemAt(i)));
+            }
+            // Keep original indices for seeks, including duplicate tracks.
+            // Traverse one cycle even when repeat-all wraps back to the start.
+            boolean shuffle = controller.getShuffleModeEnabled();
+            int repeat = controller.getRepeatMode();
+            if (repeat == Player.REPEAT_MODE_ONE) repeat = Player.REPEAT_MODE_OFF;
+            int index = controller.getCurrentMediaItemIndex();
+            while (index >= 0 && index < queue.length() && order.length() < queue.length()) {
+                order.put(index);
+                index = timeline.getNextWindowIndex(index, repeat, shuffle);
             }
         }
-        int current = controller == null || queue.length() == 0 ? -1 : controller.getCurrentMediaItemIndex();
-        send("playback", json("queue", queue, "current", current,
+        int current = order.optInt(0, -1);
+        send("playback", json("queue", queue, "order", order, "current", current,
                 "loading", controller != null && controller.getPlaybackState() == Player.STATE_BUFFERING,
                 "playing", controller != null && controller.getPlayWhenReady()
                         && controller.getPlaybackState() != Player.STATE_ENDED,
@@ -344,7 +401,7 @@ public final class MainActivity extends Activity {
         send("position", position());
     }
 
-    private static JSONObject trackJson(MediaItem item) {
+    static JSONObject trackJson(MediaItem item) {
         var meta = item.mediaMetadata;
         return json("id", item.mediaId, "title", string(meta.title), "artist", string(meta.artist),
                 "art", string(meta.artworkUri));
@@ -452,8 +509,67 @@ public final class MainActivity extends Activity {
         public void ready() {
             main.post(() -> {
                 ready = true;
+                recent = null;
                 publishAccount(false);
                 publishPlayback();
+            });
+        }
+
+        @JavascriptInterface
+        public void playlists(String payload) {
+            main.post(() -> {
+                boolean export = !payload.isEmpty();
+                if (payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > BACKUP_LIMIT) {
+                    send("notice", "Backup exceeds 8 MB");
+                    return;
+                }
+                backup = payload;
+                var intent = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
+                if (export) intent.putExtra(Intent.EXTRA_TITLE, "Melodix-playlists.json");
+                try {
+                    startActivityForResult(intent, export ? EXPORT : IMPORT);
+                } catch (android.content.ActivityNotFoundException error) {
+                    backup = null;
+                    send("notice", "File picker unavailable");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean remembers() {
+            return getSharedPreferences(PlaybackService.PREFERENCES, MODE_PRIVATE).getBoolean("remember", true);
+        }
+
+        @JavascriptInterface
+        public void history(boolean enabled, boolean clear) {
+            var edit = getSharedPreferences(PlaybackService.PREFERENCES, MODE_PRIVATE).edit().putBoolean("remember", enabled);
+            if (clear) edit.remove("recent");
+            edit.apply();
+        }
+
+        @JavascriptInterface
+        public void sleep(int minutes) {
+            if (minutes < -1 || minutes > 1440) return;
+            main.post(() -> {
+                var session = PlaybackService.listening;
+                if (session != null) {
+                    session.timer(minutes);
+                    send("timer", session.remaining());
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void editQueue(String action, int from, int to, String encoded) {
+            main.post(() -> {
+                var session = PlaybackService.listening;
+                if (controller == null || session == null) return;
+                try {
+                    session.edit(action, from, to, encoded);
+                } catch (JSONException error) {
+                    send("notice", "Could not edit queue");
+                }
             });
         }
 

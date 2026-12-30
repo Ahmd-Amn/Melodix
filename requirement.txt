@@ -1,0 +1,22 @@
+Melodix Android build requirements
+
+- JDK 17. Set JAVA_HOME to the JDK directory.
+- Gradle 8.13 via the included wrapper. Keep the distribution URL and SHA-256 checksum paired.
+- Android Gradle Plugin 8.11.1, resolved by Gradle.
+- Android SDK Platform 36 and Build-Tools 35.0.0. Set ANDROID_HOME to the SDK directory.
+- Android SDK Platform-Tools for adb and a phone or emulator running Android 8.0 (API 26) or later for playback testing.
+- Internet access on the first build for Google Maven, Maven Central, JitPack and Gradle downloads.
+
+Build from the repository root
+Windows PowerShell    .\build-debug.bat
+Linux or macOS        bash gradlew :app:assembleDebug
+Debug APK             app/build/outputs/apk/debug/app-debug.apk
+
+The Windows helper uses %LOCALAPPDATA%\MelodixBuild\jdk17 if installed, otherwise JAVA_HOME.
+The default Windows SDK location is %LOCALAPPDATA%\Android\Sdk.
+
+Optional tools
+- Node.js and npm for tests and rebuilding UI assets. Use a POSIX shell for the build script in ui/package.json.
+- Rust and rust-anything only for the optional Rust catalog. See rust/catalog-ids/README.md.
+
+Gradle resolves Android libraries listed in app/build.gradle. The default build requires no Python packages.

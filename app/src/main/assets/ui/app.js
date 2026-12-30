@@ -197,7 +197,7 @@ function itemView(item, options = {}) {
   row.append(action);
   if (item.type !== 'collection' && !options.choose) {
     row.append(iconButton('Save ' + item.title + ' to playlist', 'music-note-list', () => choosePlaylist(item), card ? 'save-card' : 'compact'));
-    row.append(iconButton('Add ' + item.title + ' to queue', 'plus-lg', () => playItem(item, true), card ? 'add-card' : 'compact'));
+    row.append(iconButton('Queue options for ' + item.title, 'three-dots-vertical', () => queueOptions(item), card ? 'add-card' : 'compact'));
   }
   return row;
 }
@@ -234,7 +234,7 @@ function render(resetScroll = false) {
   } else if (route.type === 'settings') {
     renderSettings();
   } else {
-    if (route.type === 'home') content.append(hero());
+    if (route.type === 'home') { content.append(hero()); recentHome(); }
     else {
       if (route.type === 'collection') {
         const data = catalog.get(route.id);
@@ -259,6 +259,7 @@ function render(resetScroll = false) {
         } else content.append(playlistCanvas(data?.cover || route.art, tracks));
       }
       content.append(heading(route.title));
+      if (route.type === 'collection' && route.id.startsWith('VL')) content.append(playlistControls());
     }
     if (route.type === 'library') {
       const links = element('div', 'library-links');
@@ -299,6 +300,7 @@ function renderSettings() {
   autoplay.addEventListener('change', () => native?.autoplay(autoplay.checked));
   label.append(autoplay, document.createTextNode('Play similar songs when the queue ends'));
   settings.append(label);
+  librarySettings(settings);
   const account = element('section', 'empty glass settings-panel');
   account.append(element('h2', '', 'YouTube Music'),
     button(connected ? 'Manage connected account' : 'Connect YouTube Music',
@@ -544,6 +546,7 @@ function showSheet(type) {
 }
 
 function renderSheet() {
+  byId('save-queue')?.remove();
   const focusedControl = document.activeElement?.id;
   const body = byId('sheet-content');
   body.replaceChildren();
@@ -607,17 +610,35 @@ function renderSheet() {
     'btn button-glass d-flex align-items-center gap-2', () => native?.control('repeat', 0), 'repeat');
   repeat.id = 'queue-repeat';
   controls.append(shuffle, repeat);
-  body.append(controls);
-  const rows = element('div', 'item-list');
-  playback.queue.forEach((item, index) => rows.append(itemView(item, {
-    active: playback.current === index,
-    choose: () => native?.control('queue', index),
-  })));
-  body.append(rows);
+  queueRows(body, controls);
   if (focusedControl === shuffle.id || focusedControl === repeat.id) byId(focusedControl).focus();
 }
 
+function playlistControls() {
+  const controls = element('div', 'd-flex gap-2 flex-wrap my-3');
+  for (const command of ['shuffle', 'repeat']) {
+    const control = button('', 'btn button-glass d-flex align-items-center gap-2',
+      () => native?.control(command, 0));
+    control.id = 'playlist-' + command;
+    controls.append(control);
+  }
+  syncPlaylistControls(controls);
+  return controls;
+}
+
+function syncPlaylistControls(container) {
+  const shuffle = container.querySelector('#playlist-shuffle');
+  if (!shuffle) return;
+  const repeat = container.querySelector('#playlist-repeat');
+  shuffle.replaceChildren(icon('shuffle'), playback.shuffle ? 'Shuffle on' : 'Shuffle off');
+  shuffle.setAttribute('aria-pressed', String(Boolean(playback.shuffle)));
+  repeat.replaceChildren(icon(playback.repeat === 1 ? 'repeat-1' : 'repeat'),
+    ['Repeat off', 'Repeat one', 'Repeat all'][playback.repeat] ?? 'Repeat off');
+  repeat.setAttribute('aria-pressed', String(Boolean(playback.repeat)));
+}
+
 function renderPlayback() {
+  syncPlaylistControls(content);
   const item = playback.queue[playback.current];
   byId('player').hidden = !item;
   if (!item && fullPlayer.open) fullPlayer.close();
@@ -832,6 +853,18 @@ window.melodixEvent = (event, data) => {
       }
       break;
     }
+    case 'timer':
+      sleepRemaining = data;
+      byId('sleep').classList.toggle('enabled', data !== 0);
+      if (byId('timer-description')) byId('timer-description').textContent = timerDescription();
+      break;
+    case 'recent':
+      recentTracks = JSON.parse(data);
+      if (route.type === 'home') render();
+      break;
+    case 'backup':
+      restoreLists(data);
+      break;
     case 'playback':
       playback = data;
       renderPlayback();
@@ -878,12 +911,13 @@ byId('song-menu').addEventListener('click', () => {
       native.likeSong(item.id);
     }, 'hand-thumbs-up'));
 });
+byId('sleep').addEventListener('click', sleepMenu);
 byId('full-queue').addEventListener('click', () => showSheet('queue'));
 for (const [id, command] of [['full-play', 'toggle'], ['full-next', 'next'], ['full-shuffle', 'shuffle'], ['full-repeat', 'repeat']]) {
   byId(id).addEventListener('click', () => native?.control(command, 0));
 }
 byId('close-sheet').addEventListener('click', () => sheet.close());
-sheet.addEventListener('close', () => { dialogType = null; });
+sheet.addEventListener('close', () => { byId('save-queue')?.remove(); dialogType = null; });
 byId('previous').addEventListener('click', () => native?.control('previous', 0));
 byId('play').addEventListener('click', () => native?.control('toggle', 0));
 byId('next').addEventListener('click', () => native?.control('next', 0));
